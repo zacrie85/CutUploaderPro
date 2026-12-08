@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v7.5 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v7.6 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -425,6 +425,37 @@ BARU DI V7.1 - SCROLLBAR JUGA DI BOX ALUR KERJA MAKRO:
   Studio ini. Uji:
   python cut_uploader.py --selftest-vsbtb  (5 cek).
 
+BARU DI V7.6 - LAYOUT RAMPING (SIDEBAR DIHAPUS, KARTU BISA
+DISEMBUNYIKAN, JENDELA BEBAS DIKECILKAN):
+  Permintaan (3 gambar referensi):
+  1. Bagian merah di kiri DIHAPUS - tulisan STUDIO MAKRO /
+     ALUR CUTMOTIONS pindah ke ATAS, DI SEBELAH tombol
+     Bantuan di menubar.
+  2. Kolom kartu (VIDEO & CAPTION dst) bisa DISEMBUNYIKAN
+     lewat tombol panah kiri/kanan - tersisa area makro saja.
+  3. Jendela bisa dikecilkan/dibesarkan MANUAL sampai
+     ukuran paling kecil.
+
+  Yang berubah:
+  - SIDEBAR MERAH DIHAPUS: konten memenuhi jendela.
+    Pindah halaman = klik teks di ujung kanan menubar:
+        STUDIO MAKRO   ALUR CUTMOTIONS
+    Tanda ● = halaman aktif, ○ = tidak aktif (ikut
+    berganti setiap pindah halaman).
+  - STRIP SEMBUNYI/TAMPILKAN (kedua tab): strip sempit di
+    tepi kiri area kerja berisi tombol panah:
+        klik ◀ = kolom kartu melipat ke kiri (tersisa
+                 toolbar + tabel + PROPERTI saja)
+        klik ▶ = kolom muncul lagi persis di posisi awal
+    Isi kartu yang tersembunyi tetap tersimpan di
+    profil/makro - tidak ada yang hilang.
+  - JENDELA BISA DIKECILKAN MANUAL: batas minimum turun
+    dari 1160x760 menjadi 220x140 - tarik pinggiran
+    jendela ke dalam sekecil apa pun; scrollbar v7.1/v7.2
+    menjaga tabel tetap terpakai di ukuran mungil.
+
+  Uji: python cut_uploader.py --selftest-tema  (28 cek).
+
 BARU DI V7.5 - EKSTENSI .MP4 PASTI TIDAK IKUT DI CAPTION HASIL
 OCR (PERBAIKAN BUG):
   Keluhan: hasil BACA NAMA DI LAYAR (OCR) ikut menuliskan
@@ -635,6 +666,9 @@ BARU DI V6.6 - TAMPILAN BARU "MERAH-PUTIH MODERN":
      kiri: logo + nama aplikasi + chip versi + 2 tombol
      halaman (STUDIO MAKRO / ALUR CUTMOTIONS) + hint hotkey.
      Halaman aktif ditandai tombol putih.
+     (V7.6: sidebar DIHAPUS - pindah halaman kini di
+     menubar sebelah Bantuan; kolom kartu kiri bisa
+     disembunyikan lewat strip panah kiri/kanan.)
   3. TATA LETAK 2 KOLOM (kedua halaman) - kartu VIDEO &
      CAPTION dan WAKTU & UNGGAH (tab CutMotions) serta VIDEO
      & CAPTION STUDIO dan MUNDUR (tab Studio) pindah ke kolom
@@ -644,8 +678,10 @@ BARU DI V6.6 - TAMPILAN BARU "MERAH-PUTIH MODERN":
   4. TOOLBAR DIRAPI - tombol sekunder font lebih kecil,
      tersusun per kelompok, semua tombol utuh tanpa terpotong.
   5. Kolom tabel disesuaikan agar pas; jendela minimal kini
-     1160x760.
-  Uji: python cut_uploader.py --selftest-tema  (21 cek).
+     1160x760. (V7.6: minimum turun ke 220x140 - bebas
+     dikecilkan manual.)
+  Uji: python cut_uploader.py --selftest-tema  (28 cek,
+  termasuk cek navigasi menubar + strip sembunyi v7.6).
 
 BARU DI V6.5 - PERBAIKAN MENGETIK DI SEMUA BOX:
   Keluhan: di semua box isian (panel PROPERTI, kartu VIDEO &

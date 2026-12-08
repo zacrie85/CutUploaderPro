@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v6.6  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v7.6  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -291,6 +291,22 @@
            Pesan TES/status kini juga menampilkan nama
            video TANPA .mp4. Nama asli seperti
            'file.mp4x' / 'file.backup' tetap utuh.
+     - v7.6: LAYOUT RAMPING (permintaan user, lihat 3 gambar
+           referensi): (1) SIDEBAR MERAH KIRI DIHAPUS - konten
+           memenuhi jendela; pindah halaman kini lewat MENUBAR,
+           teks STUDIO MAKRO / ALUR CUTMOTIONS berada DI SEBELAH
+           tombol Bantuan (tanda ● = halaman aktif, ○ = tidak).
+           (2) STRIP SEMBUNYI/TAMPILKAN KOLOM KARTU - strip sempit
+           dengan tombol panah kiri/kanan di tepi kiri area kerja
+           (KEDUA tab): klik panah kiri = kolom kartu VIDEO &
+           CAPTION dst melipat ke kiri (tersisa area tabel +
+           PROPERTI saja persis pratinjau), klik panah kanan =
+           kolom muncul lagi tepat di posisi semula. (3) JENDELA
+           BISA DIKECILKAN MANUAL sampai ukuran paling kecil -
+           batas minimum turun dari 1160x760 menjadi 220x140;
+           kombinasi kolom tersembunyi + scrollbar v7.1/v7.2
+           membuat tampilan mungil tetap terpakai.
+           Profil/makro lama tetap terbaca persis seperti sebelumnya.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -408,7 +424,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.5"
+APP_VERSION = "7.6"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -1030,6 +1046,69 @@ class KolomGulir(tk.Frame):
                     "units")
         except Exception:
             pass
+
+
+class StripSembunyiKiri(tk.Frame):
+    """v7.6: strip SEMPIT di tepi kiri area kerja dengan tombol
+    panah KIRI/KANAN untuk MENYEMBUNYIKAN kolom kartu pengaturan
+    (VIDEO & CAPTION dst) dan MENAMPILKANNYA lagi.
+
+    - kolom tampak  : tombol "\\u25c0" (klik = kolom melipat ke kiri,
+      hanya tersisa area tabel/PROPERTI - pratinjau permintaan user)
+    - kolom tersembunyi: strip tetap ada di tepi paling kiri,
+      tombol berubah "\\u25b6" (klik = kolom muncul lagi persis di
+      posisi semula, SEBELUM strip, dengan opsi pack yang sama)
+
+    Kolom disembunyikan dengan pack_forget lalu dikembalikan
+    memakai pack(before=strip) supaya urutan tata letak kiri -
+    strip - area kerja selalu benar."""
+
+    def __init__(self, parent, kolom, opsi_pack=None):
+        """
+        parent    : wadah tempat strip dipack (sama dengan kolom)
+        kolom     : widget kolom kiri (KolomGulir) yang disembunyikan
+        opsi_pack : dict opsi pack utk mengembalikan kolom persis
+                    seperti semula (side/fill/padx/pady)
+        """
+        super().__init__(parent, bg=C_PANEL2, width=17,
+                         highlightthickness=1,
+                         highlightbackground=C_LINE)
+        self.pack_propagate(False)
+        self._kolom = kolom
+        self._opsi = dict(opsi_pack or
+                          {"side": "left", "fill": "y",
+                           "padx": (8, 4), "pady": (4, 8)})
+        self._tersembunyi = False
+        self.btn = tk.Button(
+            self, text="\u25c0", width=2, bd=0, relief="flat",
+            bg=C_PANEL2, fg=C_TEXT, activebackground=C_SELROW,
+            activeforeground=C_TEXT, font=F_XS, cursor="hand2",
+            command=self.sembunyikan)
+        self.btn.pack(side="top", pady=(4, 0))
+
+    def sembunyikan(self):
+        """Lipat kolom kartu ke kiri; tombol berubah jadi \\u25b6."""
+        self._kolom.pack_forget()
+        self._tersembunyi = True
+        self.btn.config(text="\u25b6", command=self.tampilkan)
+
+    def tampilkan(self):
+        """Kembalikan kolom kartu tepat SEBELUM strip (posisi awal);
+        tombol kembali jadi \\u25c0."""
+        kw = dict(self._opsi)
+        kw["before"] = self
+        self._kolom.pack(**kw)
+        self._tersembunyi = False
+        self.btn.config(text="\u25c0", command=self.sembunyikan)
+
+    def toggle(self):
+        if self._tersembunyi:
+            self.tampilkan()
+        else:
+            self.sembunyikan()
+
+    def tersembunyi(self):
+        return self._tersembunyi
 
 
 class PanelGulir(tk.Frame):
@@ -3403,7 +3482,8 @@ class CutMotionsTab(PerekamAksiMixin):
             self.root.title("{} v{} - Alur CutMotions (A-J)".format(
                 APP_NAME, APP_VERSION))
             self.root.geometry("1000x880")
-            self.root.minsize(920, 760)
+            # v7.6: ikut bisa dikecilkan sampai paling kecil
+            self.root.minsize(220, 140)
             if sys.platform == "win32":
                 try:
                     self.root.iconbitmap(os.path.join(app_dir(),
@@ -3580,6 +3660,10 @@ class CutMotionsTab(PerekamAksiMixin):
         #  kanan = area kerja: toolbar + tabel langkah + PROPERTI
         kiri = KolomGulir(self.root, lebar=LEBAR_KIRI)
         kiri.pack(side="left", fill="y", padx=(8, 4), pady=(4, 8))
+        # v7.6: strip SEMBUNYI/TAMPILKAN kolom kartu (sama dengan
+        # tab Studio) - kolom kiri bisa dilipat ke kiri/kanan
+        self.strip_sembunyi = StripSembunyiKiri(self.root, kiri)
+        self.strip_sembunyi.pack(side="left", fill="y")
         kanan = tk.Frame(self.root, bg=C_BG)
         kanan.pack(side="left", fill="both", expand=True)
         self.kolom_kiri = kiri
@@ -8389,6 +8473,11 @@ class StudioMakroTab(PerekamAksiMixin):
         #  kanan = toolbar + tabel alur kerja + PROPERTI
         kiri = KolomGulir(self.wadah, lebar=LEBAR_KIRI)
         kiri.pack(side="left", fill="y", padx=(8, 4), pady=(4, 8))
+        # v7.6: strip SEMBUNYI/TAMPILKAN kolom kartu (tombol panah
+        # ke kiri/kanan) - saat tersembunyi tersisa area tabel +
+        # PROPERTI saja (pratinjau tata letak ramping user)
+        self.strip_sembunyi = StripSembunyiKiri(self.wadah, kiri)
+        self.strip_sembunyi.pack(side="left", fill="y")
         kanan = tk.Frame(self.wadah, bg=C_BG)
         kanan.pack(side="left", fill="both", expand=True)
         self.kolom_kiri = kiri
@@ -11223,7 +11312,11 @@ class ShellApp:
         root.title("{} v{} - Macro Studio".format(APP_NAME, APP_VERSION))
         root.configure(bg=C_BG)
         root.geometry("1280x880")
-        root.minsize(1160, 760)
+        # v7.6: jendela BISA DIKECILKAN MANUAL sampai ukuran paling
+        # kecil (dulu mentok 1160x760) - kolom kartu kiri bisa
+        # disembunyikan lewat strip panah kiri/kanan dan semua
+        # tabel memakai scrollbar v7.1/v7.2 supaya tetap terpakai
+        root.minsize(220, 140)
         if sys.platform == "win32":
             try:
                 root.iconbitmap(os.path.join(app_dir(), "icon.ico"))
@@ -11278,26 +11371,19 @@ class ShellApp:
 
         # ----- v6.6: SIDEBAR NAVIGASI MERAH + HALAMAN KONTEN
         #       (pengganti Notebook; pindah halaman = tombol kiri) -----
+        # ----- v7.6: SIDEBAR MERAH DIHAPUS (permintaan user) -
+        #       konten kini MEMENUHI seluruh jendela; pindah halaman
+        #       pindah ke MENUBAR - teks STUDIO MAKRO / ALUR
+        #       CUTMOTIONS berada DI SEBELAH tombol Bantuan
+        #       (lihat _build_menubar + _segarkan_nav_menu) -----
         self._halaman = 0
-        self.sidebar = SidebarMerah(root)
-        self.sidebar.pack(side="left", fill="y")
+        self._nav_btns = []   # v7.6: tidak dipakai lagi (kompatibel)
 
         konten = tk.Frame(root, bg=C_BG)
         konten.pack(side="left", fill="both", expand=True)
         f_studio = tk.Frame(konten, bg=C_BG)
         f_cut = tk.Frame(konten, bg=C_BG)
         self._halaman_frame = [f_studio, f_cut]
-
-        self._nav_btns = []
-        for i, teks_nav in enumerate(("STUDIO MAKRO",
-                                      "ALUR CUTMOTIONS")):
-            b = TombolKapsul(
-                self.sidebar.wadah_nav, teks=teks_nav,
-                perintah=lambda i=i: self._pilih_halaman(i),
-                bg=SIDEBAR_BG2, fg=SIDEBAR_TEKS, radius=10,
-                tinggi=38, padx=10, lebar_min=198, font=F_H)
-            b.pack(side="top", fill="x", pady=3)
-            self._nav_btns.append(b)
 
         self.tab_studio = StudioMakroTab(f_studio, self)
         self.tab_cut = CutMotionsTab(f_cut, self)
@@ -11412,19 +11498,17 @@ class ShellApp:
 
     # ---------- navigasi halaman v6.6 ----------
     def _pilih_halaman(self, i):
-        """v6.6: tampilkan halaman ke-i (0 = Studio, 1 = CutMotions)
-        dan tandai tombol navigasinya di sidebar."""
+        """v6.6: tampilkan halaman ke-i (0 = Studio, 1 = CutMotions).
+        v7.6: penanda halaman kini di MENUBAR (teks di sebelah
+        tombol Bantuan) - sidebar merah sudah dihapus."""
         self._halaman = 0 if i not in (0, 1) else i
         for j, hal in enumerate(self._halaman_frame):
             if j == self._halaman:
                 hal.pack(side="top", fill="both", expand=True)
             else:
                 hal.pack_forget()
-        for j, b in enumerate(self._nav_btns):
-            if j == self._halaman:
-                b.config(bg=SIDEBAR_AKT, fg=SIDEBAR_BG)
-            else:
-                b.config(bg=SIDEBAR_BG2, fg=SIDEBAR_TEKS)
+        # v7.6: segarkan penanda ● / ○ di menu navigasi menubar
+        self._segarkan_nav_menu()
 
     # ---------- menubar ----------
     def _build_menubar(self):
@@ -11530,7 +11614,39 @@ class ShellApp:
                             command=self.tab_cut._buka_panduan)
         m_bantu.add_command(label="Tentang", command=self._tentang)
         menubar.add_cascade(label="Bantuan", menu=m_bantu)
+
+        # ----- v7.6: NAVIGASI HALAMAN DI MENUBAR - teks STUDIO
+        #       MAKRO / ALUR CUTMOTIONS berada DI SEBELAH tombol
+        #       Bantuan (pengganti sidebar merah yang dihapus;
+        #       permintaan user). Tanda ● = halaman aktif,
+        #       ○ = tidak aktif, diputuskan _segarkan_nav_menu.
+        menubar.add_command(
+            label="\u25cf STUDIO MAKRO",
+            command=lambda: self._pilih_halaman(0))
+        menubar.add_command(
+            label="\u25cb ALUR CUTMOTIONS",
+            command=lambda: self._pilih_halaman(1))
+        self._menubar = menubar
+        idx_akhir = menubar.index("end")
+        self._idx_nav = (idx_akhir - 1, idx_akhir)
         self.root.config(menu=menubar)
+
+    def _segarkan_nav_menu(self):
+        """v7.6: tandai halaman aktif di menubar (● = aktif,
+        ○ = tidak) - menggantikan sorot tombol sidebar lama."""
+        menubar = getattr(self, "_menubar", None)
+        idx = getattr(self, "_idx_nav", None)
+        if menubar is None or idx is None:
+            return
+        try:
+            menubar.entryconfig(
+                idx[0], label=("\u25cf " if self._halaman == 0
+                               else "\u25cb ") + "STUDIO MAKRO")
+            menubar.entryconfig(
+                idx[1], label=("\u25cf " if self._halaman == 1
+                               else "\u25cb ") + "ALUR CUTMOTIONS")
+        except Exception:
+            pass
 
     # ---------- routing halaman & hotkey ----------
     def tab_aktif(self):
@@ -12526,11 +12642,20 @@ def main():
             cek.append(("TEMA_AKSEN_MERAH",
                         C_BLUE.lower() == "#dc2626"))
             cek.append(("TEMA_SIDEBAR_MERAH", SIDEBAR_BG == "#B91C1C"))
-            # 2) sidebar + tombol navigasi
-            cek.append(("SIDEBAR_ADA",
-                        bool(app.sidebar and
-                             app.sidebar.winfo_exists())))
-            cek.append(("NAV_JUMLAH_TOMBOL", len(app._nav_btns) == 2))
+            # 2) v7.6: navigasi halaman kini DI MENUBAR (di sebelah
+            #    tombol Bantuan) - sidebar merah DIHAPUS
+            cek.append(("SIDEBAR_HAPUS",
+                        getattr(app, "sidebar", None) is None))
+            lbl_st = str(app._menubar.entrycget(
+                app._idx_nav[0], "label"))
+            lbl_ct = str(app._menubar.entrycget(
+                app._idx_nav[1], "label"))
+            cek.append(("NAV_MENU_STUDIO", "STUDIO MAKRO" in lbl_st))
+            cek.append(("NAV_MENU_CUT", "CUTMOTIONS" in lbl_ct))
+            cek.append(("NAV_AKTIF_STUDIO",
+                        lbl_st.startswith("\u25cf")))
+            cek.append(("NAV_NONAKTIF_CUT",
+                        lbl_ct.startswith("\u25cb")))
             # 3) pindah halaman bolak-balik tanpa error
             app._pilih_halaman(1)
             root.update()
@@ -12570,6 +12695,40 @@ def main():
             cek.append(("START_MERAH",
                         app.tab_cut.btn_start._bg.lower()
                         == C_BLUE.lower()))
+            # 7) v7.6: strip SEMBUNYI/TAMPILKAN kolom kartu di kedua
+            #    tab + jendela bisa dikecilkan sampai paling kecil
+            app._pilih_halaman(1)
+            root.update()
+            strip_cut = app.tab_cut.strip_sembunyi
+            strip_cut.sembunyikan()
+            root.update()
+            cek.append(("STRIP_CUT_SEMBUNYI",
+                        strip_cut.tersembunyi() and
+                        not app.tab_cut.kolom_kiri
+                        .winfo_ismapped()))
+            strip_cut.tampilkan()
+            root.update()
+            cek.append(("STRIP_CUT_KEMBALI",
+                        not strip_cut.tersembunyi() and
+                        app.tab_cut.kolom_kiri.winfo_ismapped()))
+            app._pilih_halaman(0)
+            root.update()
+            strip_st = app.tab_studio.strip_sembunyi
+            strip_st.sembunyikan()
+            root.update()
+            cek.append(("STRIP_STUDIO_SEMBUNYI",
+                        strip_st.tersembunyi() and
+                        not app.tab_studio.kolom_kiri
+                        .winfo_ismapped()))
+            strip_st.tampilkan()
+            root.update()
+            cek.append(("STRIP_STUDIO_KEMBALI",
+                        not strip_st.tersembunyi() and
+                        app.tab_studio.kolom_kiri
+                        .winfo_ismapped()))
+            mn_uk = root.minsize()
+            cek.append(("MINSIZE_KECIL",
+                        mn_uk[0] <= 300 and mn_uk[1] <= 200))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
