@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v7.6  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v7.6.1  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -307,6 +307,22 @@
            kombinasi kolom tersembunyi + scrollbar v7.1/v7.2
            membuat tampilan mungil tetap terpakai.
            Profil/makro lama tetap terbaca persis seperti sebelumnya.
+     - v7.6.1: SUSUNAN TOOLBAR RAPI - MAKSIMAL 5 TOMBOL PER
+           BARIS di kartu toolbar tab STUDIO (permintaan user,
+           gambar referensi). Toolbar tambah-langkah dulu
+           7-5-2, kini 5-5-4: (JALANKAN, BERHENTI, REKAM
+           AKSI, + KLIK, + JEDA | + CARI GAMBAR, + KETIK,
+           + TANGGAL-JAM, + VIDEO+CAPTION, + TOMBOL | + SCROLL,
+           + CATATAN, + ULANGI-MULAI, + ULANGI-AKHIR); toolbar
+           sunting/file dulu 7-5, kini 5-5-2: (SALIN, TEMPEL,
+           HAPUS, NAIK, TURUN | AKTIF/MATI, SIMPAN MAKRO,
+           BUKA MAKRO, MAKRO BARU, TEMPLATE CUTMOTIONS |
+           POTONG GAMBAR, TES CARI). Pemisah vertikal lama
+           dibuang (pergantian baris sudah memisahkan
+           kelompok); urutan & fungsi TIDAK berubah. Toolbar
+           tab CutMotions sudah <= 5 per baris, tak disentuh.
+           Selftest: 9 cek BARIS5_* baru di --selftest-tema
+           (total 37) - semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -424,7 +440,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.6"
+APP_VERSION = "7.6.1"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3746,6 +3762,8 @@ class CutMotionsTab(PerekamAksiMixin):
         tb_r2.pack(side="top", fill="x")
         tb_r3 = tk.Frame(tb.badan, bg=C_BG)
         tb_r3.pack(side="top", fill="x")
+        # v7.6.1: simpan rujukan baris utk selftest (maks 5 tombol)
+        self.tb_rows = (tb_r1, tb_r2, tb_r3)
         self.btn_start = self._tb_btn(tb_r1, "JALANKAN  (F6)",
                                       self._start, bg=C_BLUE,
                                       fg="white", aktif=C_BLUE_D)
@@ -8484,6 +8502,15 @@ class StudioMakroTab(PerekamAksiMixin):
         self.area_kanan = kanan
 
         # ----- Toolbar 1 (area kanan atas) -----
+        # v7.6.1: MAKSIMAL 5 TOMBOL PER BARIS (permintaan user,
+        # gambar referensi) - dulu baris 1 memuat 7 tombol:
+        # JALANKAN/BERHENTI/REKAM AKSI + KLIK/JEDA/GAMBAR/KETIK.
+        # Kini tombol tambah-langkah dirata rata:
+        #   baris 1 = JALANKAN, BERHENTI, REKAM AKSI, + KLIK, + JEDA
+        #   baris 2 = + CARI GAMBAR, + KETIK, + TANGGAL-JAM,
+        #             + VIDEO+CAPTION, + TOMBOL
+        #   baris 3 = + SCROLL, + CATATAN, + ULANGI-MULAI,
+        #             + ULANGI-AKHIR
         tb1 = KartuBulat(kanan, radius=14, padding=(10, 7, 10, 8))
         tb1.pack(side="top", fill="x", padx=6, pady=(6, 2))
         tb1_r1 = tk.Frame(tb1.badan, bg=C_BG)
@@ -8506,41 +8533,57 @@ class StudioMakroTab(PerekamAksiMixin):
                                       aktif="#EF4444")
         self._tb_pemisah(tb1_r1)
         # v6.6: tombol tambah-langkah pakai font kecil agar muat
-        for jenis in ("KLIK", "JEDA", "GAMBAR", "KETIK"):
+        for jenis in ("KLIK", "JEDA"):
             self._tb_btn(tb1_r1, LABEL_TB[jenis],
                          lambda j=jenis: self._tambah(j), font=F_XS)
-        for jenis in ("TANGGAL_JAM", "VIDEO_CAPTION", "TOMBOL",
-                      "SCROLL", "CATATAN"):
+        for jenis in ("GAMBAR", "KETIK", "TANGGAL_JAM",
+                      "VIDEO_CAPTION", "TOMBOL"):
             self._tb_btn(tb1_r2, LABEL_TB[jenis],
                          lambda j=jenis: self._tambah(j), font=F_XS)
         tb1_r3 = tk.Frame(tb1.badan, bg=C_BG)
         tb1_r3.pack(side="top", fill="x")
+        for jenis in ("SCROLL", "CATATAN"):
+            self._tb_btn(tb1_r3, LABEL_TB[jenis],
+                         lambda j=jenis: self._tambah(j), font=F_XS)
         self._tb_btn(tb1_r3, "+ ULANGI - MULAI",
                      lambda: self._tambah("LOOP_MULAI"), font=F_XS)
         self._tb_btn(tb1_r3, "+ ULANGI - AKHIR",
                      lambda: self._tambah("LOOP_AKHIR"), font=F_XS)
+        # v7.6.1: simpan rujukan baris utk selftest (maks 5 tombol)
+        self.tb1_rows = (tb1_r1, tb1_r2, tb1_r3)
 
         # ----- Toolbar 2: sunting + file + alat gambar (kartu) -----
+        # v7.6.1: MAKSIMAL 5 TOMBOL PER BARIS - dulu baris 1 memuat
+        # 7 tombol (SALIN..SIMPAN MAKRO); kini:
+        #   baris 1 = SALIN, TEMPEL, HAPUS, NAIK, TURUN
+        #   baris 2 = AKTIF/MATI, SIMPAN MAKRO, BUKA MAKRO,
+        #             MAKRO BARU, TEMPLATE CUTMOTIONS
+        #   baris 3 = POTONG GAMBAR, TES CARI
+        # (pemisah vertikal lama dibuang - pergantian baris sudah
+        # memisahkan kelompok)
         tb2 = KartuBulat(kanan, radius=14, padding=(10, 7, 10, 8))
         tb2.pack(side="top", fill="x", padx=6, pady=(2, 2))
         tb2_r1 = tk.Frame(tb2.badan, bg=C_BG)
         tb2_r1.pack(side="top", fill="x")
         tb2_r2 = tk.Frame(tb2.badan, bg=C_BG)
         tb2_r2.pack(side="top", fill="x")
+        tb2_r3 = tk.Frame(tb2.badan, bg=C_BG)
+        tb2_r3.pack(side="top", fill="x")
         self._tb_btn(tb2_r1, "SALIN", self._salin)
         self._tb_btn(tb2_r1, "TEMPEL", self._tempel)
         self._tb_btn(tb2_r1, "HAPUS", self._hapus)
         self._tb_btn(tb2_r1, "NAIK", self._naik)
         self._tb_btn(tb2_r1, "TURUN", self._turun)
-        self._tb_btn(tb2_r1, "AKTIF / MATI", self._toggle_aktif)
-        self._tb_btn(tb2_r1, "SIMPAN MAKRO", self._simpan_makro)
+        self._tb_btn(tb2_r2, "AKTIF / MATI", self._toggle_aktif)
+        self._tb_btn(tb2_r2, "SIMPAN MAKRO", self._simpan_makro)
         self._tb_btn(tb2_r2, "BUKA MAKRO", self._buka_makro)
         self._tb_btn(tb2_r2, "MAKRO BARU", self._makro_baru)
         self._tb_btn(tb2_r2, "TEMPLATE CUTMOTIONS",
                      self._template_cutmotions)
-        self._tb_pemisah(tb2_r2)
-        self._tb_btn(tb2_r2, "POTONG GAMBAR", self._potong_dari_menu)
-        self._tb_btn(tb2_r2, "TES CARI", self._tes_cari)
+        self._tb_btn(tb2_r3, "POTONG GAMBAR", self._potong_dari_menu)
+        self._tb_btn(tb2_r3, "TES CARI", self._tes_cari)
+        # v7.6.1: simpan rujukan baris utk selftest (maks 5 tombol)
+        self.tb2_rows = (tb2_r1, tb2_r2, tb2_r3)
 
         # ----- Kartu MUNDUR & ULANGI (kolom kiri, di bawah kartu
         #       VIDEO) ----- v6.7: + box ULANGI SEMUA (PUTARAN)
@@ -12729,6 +12772,20 @@ def main():
             mn_uk = root.minsize()
             cek.append(("MINSIZE_KECIL",
                         mn_uk[0] <= 300 and mn_uk[1] <= 200))
+            # 8) v7.6.1: toolbar MAKSIMAL 5 tombol per baris (kedua
+            #    tab; tombol = TombolKapsul/TombolMenu, pemisah tidak
+            #    dihitung)
+            def isi_baris5(baris):
+                return sum(1 for c in baris.winfo_children()
+                           if isinstance(c, (TombolKapsul,
+                                             TombolMenu)))
+            for nama_tb, deret in (
+                    ("CUT", app.tab_cut.tb_rows),
+                    ("STUDIO_TB1", app.tab_studio.tb1_rows),
+                    ("STUDIO_TB2", app.tab_studio.tb2_rows)):
+                for k, baris in enumerate(deret, 1):
+                    cek.append(("BARIS5_{}_{}".format(nama_tb, k),
+                                isi_baris5(baris) <= 5))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
