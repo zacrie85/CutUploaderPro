@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v7.6.1  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v7.7  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -323,6 +323,19 @@
            tab CutMotions sudah <= 5 per baris, tak disentuh.
            Selftest: 9 cek BARIS5_* baru di --selftest-tema
            (total 37) - semua True.
+     - v7.7: STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE -
+           strip tipis mendatar di bawah kartu toolbar
+           SALIN..TES CARI (tab STUDIO) dengan tombol panah
+           "\\u25b2" (permintaan user, gambar referensi).
+           Klik = kartu toolbar melipat (pack_forget) dan
+           area tabel jadi lebih lega; strip tetap ada &
+           tombol berubah "\\u25bc"; klik lagi = toolbar
+           muncul PERSIS di posisi semula (pack before=strip,
+           pola sama dengan strip v7.6). Kartu lain, toolbar
+           tab CutMotions dan seluruh fungsi tak berubah.
+           Selftest: 3 cek baru TB2_STRIP_ADA/TB2_SEMBUNYI/
+           TB2_KEMBALI di --selftest-tema (total 40) -
+           semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -440,7 +453,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.6.1"
+APP_VERSION = "7.7"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -1116,6 +1129,70 @@ class StripSembunyiKiri(tk.Frame):
         self._kolom.pack(**kw)
         self._tersembunyi = False
         self.btn.config(text="\u25c0", command=self.sembunyikan)
+
+    def toggle(self):
+        if self._tersembunyi:
+            self.tampilkan()
+        else:
+            self.sembunyikan()
+
+    def tersembunyi(self):
+        return self._tersembunyi
+
+
+class StripSembunyiAtas(tk.Frame):
+    """v7.7: strip TIPIS mendatar di bawah sebuah kartu toolbar
+    dengan tombol panah ATAS/BAWAH untuk MENYEMBUNYIKAN kartu
+    toolbar (mis. kartu SALIN..TES CARI di tab STUDIO) dan
+    MENAMPILKANNYA lagi - permintaan user (gambar referensi).
+
+    - kartu tampak  : tombol "\\u25b2" (klik = kartu toolbar
+      melipat; hanya tersisa strip tipis setinggi \u00b12 piksel)
+    - kartu tersembunyi: strip tetap ada di posisinya, tombol
+      berubah "\\u25bc" (klik = kartu muncul lagi persis di
+      posisi semula, SEBELUM strip, dengan opsi pack yang sama)
+
+    Kartu disembunyikan dengan pack_forget lalu dikembalikan
+    memakai pack(before=strip) supaya urutan tata letak
+    toolbar - strip - area bawah selalu benar (pola sama
+    dengan StripSembunyiKiri v7.6)."""
+
+    def __init__(self, parent, kartu, opsi_pack=None):
+        """
+        parent    : wadah tempat strip dipack (sama dengan kartu)
+        kartu     : widget kartu toolbar yang disembunyikan
+        opsi_pack : dict opsi pack utk mengembalikan kartu persis
+                    seperti semula (side/fill/padx/pady)
+        """
+        super().__init__(parent, bg=C_PANEL2,
+                         highlightthickness=1,
+                         highlightbackground=C_LINE)
+        self._kartu = kartu
+        self._opsi = dict(opsi_pack or
+                          {"side": "top", "fill": "x",
+                           "padx": 6, "pady": (2, 2)})
+        self._tersembunyi = False
+        self.btn = tk.Button(
+            self, text="\u25b2", width=3, bd=0, relief="flat",
+            bg=C_PANEL2, fg=C_TEXT, activebackground=C_SELROW,
+            activeforeground=C_TEXT, font=F_XS, cursor="hand2",
+            command=self.sembunyikan)
+        self.btn.pack(side="top", pady=(0, 1))
+
+    def sembunyikan(self):
+        """Lipat kartu toolbar; tombol berubah jadi \\u25bc."""
+        self._kartu.pack_forget()
+        self._tersembunyi = True
+        self.btn.config(text="\u25bc", command=self.tampilkan)
+
+    def tampilkan(self):
+        """Kembalikan kartu toolbar tepat SEBELUM strip (posisi
+        awal); tombol kembali jadi \\u25b2."""
+        kw = dict(self._opsi)
+        kw["before"] = self
+        self._kartu.pack(**kw)
+        self._tersembunyi = False
+        self.btn.config(text="\u25b2", command=self.sembunyikan)
 
     def toggle(self):
         if self._tersembunyi:
@@ -8584,6 +8661,18 @@ class StudioMakroTab(PerekamAksiMixin):
         self._tb_btn(tb2_r3, "TES CARI", self._tes_cari)
         # v7.6.1: simpan rujukan baris utk selftest (maks 5 tombol)
         self.tb2_rows = (tb2_r1, tb2_r2, tb2_r3)
+        # v7.7: strip SEMBUNYIKAN/TAMPILKAN kartu toolbar ini di
+        # bawahnya (permintaan user, gambar referensi) - dipack
+        # SEKARANG supaya urutan tb1 - tb2 - strip - area bawah
+        # selalu benar; klik \u25b2 = kartu melipat, klik \u25bc =
+        # kartu muncul persis di posisi semula
+        self.tb2 = tb2
+        self.strip_tb2 = StripSembunyiAtas(
+            kanan, tb2,
+            opsi_pack={"side": "top", "fill": "x", "padx": 6,
+                       "pady": (2, 2)})
+        self.strip_tb2.pack(side="top", fill="x", padx=6,
+                            pady=(0, 2))
 
         # ----- Kartu MUNDUR & ULANGI (kolom kiri, di bawah kartu
         #       VIDEO) ----- v6.7: + box ULANGI SEMUA (PUTARAN)
@@ -12786,6 +12875,26 @@ def main():
                 for k, baris in enumerate(deret, 1):
                     cek.append(("BARIS5_{}_{}".format(nama_tb, k),
                                 isi_baris5(baris) <= 5))
+            # 9) v7.7: strip sembunyikan/tampilkan kartu toolbar
+            #    sunting & file (tb2) di tab Studio
+            strip_tb2 = app.tab_studio.strip_tb2
+            cek.append(("TB2_STRIP_ADA",
+                        strip_tb2.winfo_ismapped() == 1 and
+                        strip_tb2.tersembunyi() is False and
+                        strip_tb2.btn.cget("text") == "\u25b2"))
+            strip_tb2.btn.invoke()
+            root.update_idletasks()
+            cek.append(("TB2_SEMBUNYI",
+                        app.tab_studio.tb2.winfo_ismapped() == 0 and
+                        strip_tb2.tersembunyi() is True and
+                        strip_tb2.winfo_ismapped() == 1 and
+                        strip_tb2.btn.cget("text") == "\u25bc"))
+            strip_tb2.btn.invoke()
+            root.update_idletasks()
+            cek.append(("TB2_KEMBALI",
+                        app.tab_studio.tb2.winfo_ismapped() == 1 and
+                        strip_tb2.tersembunyi() is False and
+                        strip_tb2.btn.cget("text") == "\u25b2"))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",

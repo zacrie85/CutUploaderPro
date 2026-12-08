@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v7.6.1 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v7.7 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -424,6 +424,22 @@ BARU DI V7.1 - SCROLLBAR JUGA DI BOX ALUR KERJA MAKRO:
   dulu punya bilah gulir tetap; yang dulu terlewat baru box
   Studio ini. Uji:
   python cut_uploader.py --selftest-vsbtb  (5 cek).
+
+BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
+  Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.
+
+  Di bawah kartu toolbar sunting & file (tab STUDIO MAKRO)
+  ada strip tipis dengan tombol panah:
+  - klik \u25b2 = kartu toolbar MELIPAT (hilang); area tabel
+    ALUR KERJA MAKRO jadi lebih lega; strip tetap ada dan
+    tombol berubah \u25bc
+  - klik \u25bc = toolbar muncul PERSIS di posisi semula
+
+  - Toolbar tambah-langkah (JALANKAN..ULANGI-AKHIR) tidak
+    ikut tersembunyi - hanya kartu SALIN..TES CARI.
+  - Toolbar tab CutMotions dan semua fungsi tak berubah.
+
+  Uji: python cut_uploader.py --selftest-tema  (40 cek).
 
 BARU DI V7.6.1 - TOOLBAR RAPI: MAKSIMAL 5 TOMBOL PER BARIS:
   Permintaan: susunan menu di toolbar dibuat 5 menu saja per
