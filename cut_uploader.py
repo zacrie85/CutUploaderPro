@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.0  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.1  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -415,6 +415,20 @@
            Dialog sebaiknya tampilan List/Details. Selftest: 3 cek
            baru KLIKOCR_WARNA / KLIKOCR_BAND / KLIKOCR_AMAN (total
            56) - semua True.
+     - v8.1: PERBAIKAN KLIK + OCR (laporan user 'klik+ocr nya
+           dimana?'): janji 'kartu boleh kosong' v8.0 ternyata
+           MASIH DIBLOKIR dua gerbang alur lama: (1) 'Belum ada
+           video dipilih' menuntut kartu terisi, (2) blok
+           semua/riwayat memunculkan dialog caption-only / diam-
+           diam return saat kartu kosong. Kini bila checkbox
+           KLIK + OCR aktif dan kartu kosong (klik_kosong): kedua
+           gerbang DILEWATI, antrian=[] diisi NANTI oleh hasil
+           bacaan di langkah H; kolom JUMLAH VIDEO tetap wajib
+           (menentukan berapa x SHIFT+panah). Pengaman baru: bila
+           bacaan gagal DAN kartu kosong -> alur DIHENTIKAN dengan
+           pesan jelas (bukan caption kosong); bila kartu terisi,
+           perilaku lama (caption pakai antrean kartu) tetap.
+           Pesan gerbang ditambah hint 'aktifkan KLIK + OCR'.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -532,7 +546,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.0"
+APP_VERSION = "8.1"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -7519,12 +7533,16 @@ class CutMotionsTab(PerekamAksiMixin):
                 return
             jumlah = MAX_BATCH
         videos = list(snap.get("videos") or [])
-        if not videos:
+        # v8.1: KLIK + OCR - kartu boleh KOSONG (nama diambil dari
+        # dialog lewat klik + OCR), asal checkbox KLIK + OCR aktif
+        klik_kosong = bool(snap.get("klik_ocr")) and not videos
+        if not videos and not klik_kosong:
             messagebox.showwarning(
                 APP_NAME,
                 "Belum ada video dipilih.\n\nKlik PILIH VIDEO... di "
                 "kartu VIDEO & CAPTION, lalu pilih satu atau banyak "
-                "file videonya (tidak perlu memilih folder lagi).")
+                "file videonya (tidak perlu memilih folder lagi). "
+                "Atau aktifkan KLIK + OCR supaya kartu boleh kosong.")
             return
         hilang = [p for p in videos if not os.path.isfile(p)]
         if hilang:
@@ -7679,7 +7697,7 @@ class CutMotionsTab(PerekamAksiMixin):
             sudah = self._riwayat_video()
             semua = [p for p in semua
                      if os.path.basename(p) not in sudah]
-        if not semua:
+        if not semua and not klik_kosong:
             riw = self.riwayat.get(self._kunci_riwayat(), [])
             if riw and messagebox.askyesno(
                     APP_NAME,
@@ -7691,6 +7709,10 @@ class CutMotionsTab(PerekamAksiMixin):
                 snap["caption_only"] = True
             else:
                 return
+        elif klik_kosong:
+            # v8.1: kartu kosong - antrian diisi NANTI oleh hasil
+            # bacaan KLIK + OCR di langkah H
+            snap["antrian"] = []
         else:
             snap["antrian"] = semua[:jumlah]
         # ---- cek panjang caption ----
@@ -8419,9 +8441,20 @@ class CutMotionsTab(PerekamAksiMixin):
                             C_GREEN)
                         self.root.after(0, self._segarkan_kartu)
                     else:
+                        if not antrian:
+                            # v8.1: kartu kosong + tangkapan gagal ->
+                            # tidak ada nama sama sekali, hentikan
+                            self._finish(
+                                "KLIK + OCR gagal membaca nama video "
+                                "terselek dan kartu VIDEO & CAPTION "
+                                "kosong - alur dihentikan. Coba lagi "
+                                "dgn dialog tampilan List/Details, "
+                                "atau isi kartu lewat PILIH VIDEO.",
+                                warn=True)
+                            return
                         self._set_status(
                             "KLIK + OCR: nama video terselek tidak "
-                            "terbaca - caption memakai antrean/riwayat "
+                            "terbaca - caption memakai antrean kartu "
                             "(cara lama).", C_ORANGE)
                 self._jalankan_ekstra(snap, ekstra_setelah("pos_video"),
                                       jumlah, jeda_dialog, jeda_langkah)

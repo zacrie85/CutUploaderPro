@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.0 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.1 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -492,6 +492,12 @@ FITUR BARU V8.0 - KLIK + OCR:
   Tips: tampilkan dialog dengan tampilan List/Details (klik kanan
   di dialog -> View -> List) agar nama terbaca jelas. Checkbox
   'KLIK + OCR' di tab CutMotions, bawaan AKTIF.
+  PERBAIKAN V8.1: kartu KOSONG kini benar-benar bisa (v8.0
+  masih diblokir pesan 'Belum ada video dipilih'). Syarat:
+  kolom JUMLAH VIDEO di kartu WAKTU & UNGGAH tetap diisi
+  (mis. 5) karena menentukan berapa kali SHIFT+panah bawah.
+  Bila bacaan gagal dan kartu kosong, alur berhenti dengan
+  pesan jelas (bukan caption kosong).
 
   Uji: python cut_uploader.py --selftest-tema  (56 cek).
 
