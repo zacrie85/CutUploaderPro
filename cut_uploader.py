@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v7.9  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.0  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -391,6 +391,30 @@
            3 cek baru DIALOG_URAI_KUTIP / DIALOG_URAI_TITIK_KOMA /
            DIALOG_URAI_TAK_WAJAR di --selftest-tema (total 53) -
            semua True.
+     - v8.0: FITUR BARU 'KLIK + OCR' (permintaan user dgn gambar
+           referensi menu view 'List' - v7.9 gagal di lapangan).
+           Cabang posisi langkah H kini: klik video pertama +
+           SHIFT+panah bawah DIJALANKAN dulu seperti biasa, LALU
+           nama-nama video terselek dibaca DUA CARA: (1) kotak
+           'File name' dialog via WM_GETTEXT (SendMessageTimeoutW
+           aman lintas proses - GetWindowTextW v7.9 sering kosong
+           utk Edit milik proses lain; inilah dugaan sebab v7.9
+           gagal), (2) fallback OCR baris terselek: area daftar
+           file (SHELLDLL_DefView) di-screenshot, baris berlatar
+           biru seleksi dideteksi per pita (kunci_warna_terselek +
+           _band_terselek), tiap pita di-OCR (ocr_pil_gambar:
+           RapidOCR/tesseract sama dgn fitur OCR CAPTION; teks
+           putih-diatas-biru diinversi; token nama dipilih via
+           pilih_nama_dari_teks_ocr). Nama masuk antrean kartu
+           (antrian + video_terpilih di-rebind, jumlah=len, daftar
+           kartu segar via _segarkan_kartu) - dipakai caption
+           berurutan lalu dilepas otomatis (aturan v6.1). Menunggu
+           manual 90 detik v7.9 DIHAPUS (jalan terus tanpa
+           menunggu). Checkbox baru 'KLIK + OCR' (bawaan AKTIF) di
+           tab CutMotions + vars/snapshot/settings klik_ocr.
+           Dialog sebaiknya tampilan List/Details. Selftest: 3 cek
+           baru KLIKOCR_WARNA / KLIKOCR_BAND / KLIKOCR_AMAN (total
+           56) - semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -502,13 +526,13 @@ except Exception:
 
 PIL_OK = False
 try:
-    from PIL import Image, ImageTk, ImageEnhance
+    from PIL import Image, ImageTk, ImageEnhance, ImageOps, ImageStat
     PIL_OK = True
 except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.9"
+APP_VERSION = "8.0"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2840,28 +2864,23 @@ def urai_nama_dialog(teks):
     return hasil
 
 
-def baca_teks_kotak_dialog():
-    """v7.9 (hanya Windows): baca isi kotak 'File name' dialog Buka
-    file yang sedang tampil. Kembalikan teks mentah ('' bila tidak
-    ada dialog / bukan Windows / gagal - selalu aman dipanggil)."""
+def temukan_dialog_buka_file():
+    """v8.0 (Windows): cari jendela dialog 'Buka file' (#32770)
+    yang sedang tampil (harus memuat daftar file SHELLDLL_DefView
+    atau kotak nama ComboBoxEx32). Kembalikan handle, atau None."""
     if os.name != "nt":
-        return ""
+        return None
     try:
         import ctypes
         user32 = ctypes.windll.user32
         user32.GetForegroundWindow.restype = ctypes.c_void_p
         user32.FindWindowExW.restype = ctypes.c_void_p
         user32.IsWindowVisible.restype = ctypes.c_bool
-        buf = ctypes.create_unicode_buffer(1024)
-
-        def teks_jendela(h):
-            n = user32.GetWindowTextW(h, buf, 1024)
-            return buf.value if n else ""
+        kbuf = ctypes.create_unicode_buffer(256)
 
         def kelas_jendela(h):
-            b = ctypes.create_unicode_buffer(256)
-            user32.GetClassNameW(h, b, 256)
-            return b.value
+            user32.GetClassNameW(h, kbuf, 256)
+            return kbuf.value
 
         # utamakan dialog foreground (dialog Buka selalu paling depan)
         kandidat = []
@@ -2883,32 +2902,210 @@ def baca_teks_kotak_dialog():
 
         user32.EnumWindows(kumpul, None)
         for d in kandidat:
-            # dialog modern: ComboBoxEx32 -> ComboBox -> Edit
-            cbx = user32.FindWindowExW(d, None, "ComboBoxEx32", None)
-            cb = user32.FindWindowExW(d, None, "ComboBox", None) \
-                if not cbx else cbx
-            if cb and kelas_jendela(cb) != "ComboBox":
-                cb = user32.FindWindowExW(cb, None, "ComboBox", None)
-            if cb:
-                ed = user32.FindWindowExW(cb, None, "Edit", None)
-                if ed:
-                    t = teks_jendela(ed)
-                    if t.strip():
-                        return t
-            # dialog lama: Edit langsung dgn ID kotak nama (1148/1152)
-            ed = user32.FindWindowExW(d, None, "Edit", None)
-            while ed:
-                try:
-                    if user32.GetDlgCtrlID(ed) in (1148, 1152):
-                        t = teks_jendela(ed)
-                        if t.strip():
-                            return t
-                except Exception:
-                    pass
-                ed = user32.FindWindowExW(d, ed, "Edit", None)
+            if user32.FindWindowExW(d, None, "SHELLDLL_DefView",
+                                    None) or \
+                    user32.FindWindowExW(d, None, "ComboBoxEx32",
+                                         None):
+                return d
+        return None
+    except Exception:
+        return None
+
+
+def baca_teks_kotak_dialog():
+    """v8.0 (Windows): baca isi kotak 'File name' dialog Buka file
+    via WM_GETTEXT (SendMessageTimeoutW - aman lintas proses; bida
+    GetWindowTextW v7.9 sering kosong utk Edit milik proses lain).
+    Kembalikan teks mentah ('' bila tidak ada dialog / bukan
+    Windows / gagal - selalu aman dipanggil)."""
+    if os.name != "nt":
         return ""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.FindWindowExW.restype = ctypes.c_void_p
+        d = temukan_dialog_buka_file()
+        if not d:
+            return ""
+        kbuf = ctypes.create_unicode_buffer(256)
+        ed = None
+        # dialog modern: ComboBoxEx32 -> ComboBox -> Edit
+        cbx = user32.FindWindowExW(d, None, "ComboBoxEx32", None)
+        cb = cbx or user32.FindWindowExW(d, None, "ComboBox", None)
+        if cb:
+            if user32.GetClassNameW(cb, kbuf, 256) and \
+                    kbuf.value == "ComboBox":
+                ed = user32.FindWindowExW(cb, None, "Edit", None)
+            else:
+                cb2 = user32.FindWindowExW(cb, None, "ComboBox", None)
+                if cb2:
+                    ed = user32.FindWindowExW(cb2, None, "Edit", None)
+        if not ed:
+            # dialog lama: Edit langsung dgn ID kotak nama (1148/1152)
+            e = user32.FindWindowExW(d, None, "Edit", None)
+            while e:
+                if user32.GetDlgCtrlID(e) in (1148, 1152):
+                    ed = e
+                    break
+                e = user32.FindWindowExW(d, e, "Edit", None)
+        if not ed:
+            return ""
+        buf = ctypes.create_unicode_buffer(4096)
+        n = ctypes.c_size_t(0)
+        ok = user32.SendMessageTimeoutW(
+            ed, 0x000D, 4096, ctypes.cast(buf, ctypes.c_void_p),
+            0x0002, 1000, ctypes.byref(n))  # WM_GETTEXT|SMTO_ABORTIFHUNG
+        return buf.value if ok else ""
     except Exception:
         return ""
+
+
+def kunci_warna_terselek(r, g, b):
+    """v8.0: True bila warna mirip highlight biru seleksi Windows
+    (Win10/11: 0,120,215 dan aksen serupa; hover abu & putih tidak
+    lolos)."""
+    try:
+        r, g, b = int(r), int(g), int(b)
+    except Exception:
+        return False
+    return b > 120 and b >= r + 30 and b >= g + 15 and r < 170
+
+
+def _band_terselek(px, w, h):
+    """v8.0: cari pita baris terselek (latar biru) pada gambar
+    daftar file dialog.
+
+    px = objek piksel PIL (im.load()), w/h = ukuran gambar.
+    Kembalikan daftar (y0, y1) dari atas ke bawah; baris = pita
+    berurutan tinggi >= 10 px yang >= 25% sampelnya warna seleksi.
+    Murni PIL (tanpa OCR) - bisa diuji lintas platform."""
+    band = []
+    y0 = None
+    for y in range(h):
+        cocok = 0
+        total = 0
+        for x in range(0, w, 4):
+            total += 1
+            try:
+                if kunci_warna_terselek(*px[x, y][:3]):
+                    cocok += 1
+            except Exception:
+                pass
+        aktif = total > 0 and cocok * 4 >= total   # >= 25%
+        if aktif and y0 is None:
+            y0 = y
+        elif not aktif and y0 is not None:
+            if y - y0 >= 10:
+                band.append((y0, y - 1))
+            y0 = None
+    if y0 is not None and h - y0 >= 10:
+        band.append((y0, h - 1))
+    return band
+
+
+def pilih_nama_dari_teks_ocr(teks):
+    """v8.0: ambil token yang paling mungkin nama file dari hasil
+    OCR satu baris (token terakhir yang memuat titik/ekstensi -
+    mis. baris Details: 'daftar video ku (1).mp4 12/21/2026 8:00
+    PM' -> '(1).mp4'... penuh dengan bagian depannya bila OCR
+    menggabung; hanya token ekstensi yang dipastikan)."""
+    token = re.split(r"\s+", str(teks or "").strip())
+    for t in reversed(token):
+        t = t.strip(".,;:|\"'")
+        if "." in t and len(t) >= 4:
+            return t
+    return ""
+
+
+def ocr_pil_gambar(img):
+    """v8.0: OCR satu gambar PIL -> teks ('' bila gagal / tidak ada
+    mesin). Memakai mesin yang sama dgn fitur OCR CAPTION
+    (RapidOCR / tesseract). Tulisan putih di latar gelap (baris
+    terselek biru) dibalik dulu supaya terbaca."""
+    mesin = ocr_engine_aktif()
+    if not mesin:
+        return ""
+    global _OCR_OBJ
+    try:
+        abu = img.convert("L")
+        from PIL import ImageOps, ImageStat
+        if ImageStat.Stat(abu).mean[0] < 128:
+            abu = ImageOps.invert(abu)
+        if mesin == "rapidocr":
+            if _OCR_OBJ is None:
+                from rapidocr_onnxruntime import RapidOCR
+                _OCR_OBJ = RapidOCR()
+            import numpy as _np
+            rgb = Image.merge("RGB", (abu, abu, abu))
+            arr = _np.array(rgb)[:, :, ::-1].copy()   # RGB -> BGR
+            hasil, _el = _OCR_OBJ(arr)
+            if hasil:
+                return " ".join(
+                    str(r[1]).strip()
+                    for r in hasil if len(r) >= 2 and r[1])
+            return ""
+        import pytesseract
+        return pytesseract.image_to_string(abu, config="--psm 7")
+    except Exception:
+        return ""
+
+
+def tangkap_baris_terselek(im):
+    """v8.0: dari screenshot daftar file dialog, ambil nama-nama
+    baris terselek (highlight biru) dari atas ke bawah via OCR.
+    Kembalikan daftar nama ([] bila tidak ada baris/teks)."""
+    try:
+        im = im.convert("RGB")
+    except Exception:
+        return []
+    w, h = im.size
+    if w < 60 or h < 60:
+        return []
+    try:
+        px = im.load()
+    except Exception:
+        return []
+    hasil = []
+    for (y0, y1) in _band_terselek(px, w, h):
+        pot = im.crop((0, max(0, y0 - 1), w, min(h, y1 + 2)))
+        pw, ph = pot.size
+        pot = pot.resize((min(pw * 2, 4000), min(ph * 2, 4000)))
+        nama = pilih_nama_dari_teks_ocr(ocr_pil_gambar(pot))
+        if nama:
+            hasil.append(nama)
+    return hasil
+
+
+def ocr_baris_terselek_dialog():
+    """v8.0 (Windows): screenshot area daftar file dialog 'Buka
+    file' (anak SHELLDLL_DefView) lalu OCR baris-baris terselek.
+    Kembalikan daftar nama ([] bila gagal - selalu aman)."""
+    if os.name != "nt":
+        return []
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.FindWindowExW.restype = ctypes.c_void_p
+        d = temukan_dialog_buka_file()
+        if not d:
+            return []
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("kiri", ctypes.c_long),
+                        ("atas", ctypes.c_long),
+                        ("kanan", ctypes.c_long),
+                        ("bawah", ctypes.c_long)]
+
+        rc = RECT()
+        host = user32.FindWindowExW(d, None, "SHELLDLL_DefView", None)
+        if not user32.GetWindowRect(host or d, ctypes.byref(rc)):
+            return []
+        bbox = (max(0, rc.kiri), max(0, rc.atas), rc.kanan, rc.bawah)
+        if bbox[2] - bbox[0] < 60 or bbox[3] - bbox[1] < 60:
+            return []
+        return tangkap_baris_terselek(ImageGrab.grab(bbox=bbox))
+    except Exception:
+        return []
 
 
 def daftar_video(folder):
@@ -3985,6 +4182,10 @@ class CutMotionsTab(PerekamAksiMixin):
         # v6.0: ketik NAMA FILE di dialog pilih file supaya video yang
         # diupload PERSIS daftar yang dipakai untuk caption
         V["ketik_nama"] = tk.BooleanVar(value=True)
+        # v8.0: KLIK + OCR - nama video terselek di dialog dibaca
+        # otomatis (kotak 'File name' / OCR baris biru) lalu masuk
+        # antrean kartu & dipakai caption sesuai urutan
+        V["klik_ocr"] = tk.BooleanVar(value=True)
         # v6.3: BACA NAMA VIDEO DI LAYAR (OCR) di fase caption -
         # caption mengikuti nama yang TERBACA di layar per baris
         V["baca_ocr"] = tk.BooleanVar(value=False)
@@ -4328,6 +4529,24 @@ class CutMotionsTab(PerekamAksiMixin):
                     "'Nama file' dialog - video yang masuk PERSIS "
                     "daftar caption; dialog boleh terbuka di folder "
                     "mana pun (Langkah H tidak dipakai).",
+            bg=C_BG, fg=C_MUTED, font=F_XS, anchor="w",
+            justify="left", wraplength=352).pack(fill="x")
+        # v8.0: KLIK + OCR - nama video terselek di dialog dibaca
+        # otomatis dan masuk antrean kartu VIDEO & CAPTION
+        tk.Checkbutton(
+            v, text="KLIK + OCR - nama video terselek di dialog "
+                    "dibaca otomatis (kotak 'File name' / OCR baris "
+                    "biru) lalu masuk antrean kartu & caption "
+                    "(disarankan)",
+            variable=self.vars["klik_ocr"], bg=C_BG, fg=C_TEXT,
+            font=F_XS, anchor="w", wraplength=352,
+            justify="left").pack(fill="x")
+        tk.Label(
+            v, text="Aktif: klik video pertama + SHIFT+panah bawah "
+                    "tetap dijalankan, nama yang terselek DIBACA dan "
+                    "dipakai caption sesuai urutan pilihan - kartu "
+                    "boleh kosong. Dialog sebaiknya tampilan "
+                    "List/Details.",
             bg=C_BG, fg=C_MUTED, font=F_XS, anchor="w",
             justify="left", wraplength=352).pack(fill="x")
         # v6.3: BACA NAMA VIDEO DI LAYAR (OCR) - anti salah urutan
@@ -7217,6 +7436,7 @@ class CutMotionsTab(PerekamAksiMixin):
             "klik_submit": V["klik_submit"].get().strip(),
             "auto_kirim": bool(V["auto_kirim"].get()),
             "ketik_nama": bool(V["ketik_nama"].get()),   # v6.0
+            "klik_ocr": bool(V["klik_ocr"].get()),       # v8.0
             "baca_ocr": bool(V["baca_ocr"].get()),       # v6.3
             "ocr_area": (list(self.ocr_area) if self.ocr_area else None),
             "posisi": {k: (list(v) if v else None)
@@ -8146,37 +8366,41 @@ class CutMotionsTab(PerekamAksiMixin):
                             "caption dipilih.".format(len(antrian)),
                             C_GREEN)
                 else:
-                    # v7.9: TANGKAP DARI DIALOG SITUS - antrean kartu
-                    # kosong -> tunggu user memilih video MANUAL di
-                    # dialog 'Buka file', baca nama dari kotak 'File
-                    # name', lalu masukkan otomatis ke antrean kartu
-                    # VIDEO & CAPTION (dipakai caption berurutan lalu
-                    # dilepas - aturan v6.1 di _finish).
+                    # v8.0: KLIK + OCR - klik video pertama + SHIFT +
+                    # panah bawah seperti biasa, LALU nama-nama video
+                    # terselek dibaca otomatis (kotak 'File name'
+                    # dialog via WM_GETTEXT, atau OCR baris biru
+                    # terselek) dan dipakai sebagai nama video sesuai
+                    # urutan pilihan - masuk antrean kartu, dipakai
+                    # caption, lalu dilepas (aturan v6.1 di _finish).
+                    self._set_status(
+                        "Klik video pertama + tahan SHIFT + panah bawah "
+                        "{}x (memilih {} video dari atas)...".format(
+                            max(0, jumlah - 1), jumlah), C_GREEN)
+                    aksi, _nil = self._langkah_klik(
+                        snap, "pos_video", pos.get("pos_video"),
+                        jeda_dialog, nama="H (video pertama)")
+                    if aksi == "stop":
+                        return
+                    if aksi == "klik" and jumlah > 1:
+                        time.sleep(0.3)
+                        jeda_panah = max(0.05, jk.get("pos_video", 0.15))
+                        with self.kb.pressed(Key.shift):
+                            for _ in range(jumlah - 1):
+                                self.kb.press(Key.down)
+                                self.kb.release(Key.down)
+                                time.sleep(jeda_panah)
+                    # v8.0: tangkap NAMA video terselek -> antrean kartu
                     tangkap = []
-                    if os.name == "nt":
-                        self._set_status(
-                            "Antrean kartu kosong - sekarang PILIH "
-                            "video MANUAL di dialog (maks 90 detik). "
-                            "Nama yang diselek MASUK OTOMATIS ke "
-                            "daftar kartu VIDEO & CAPTION...", C_ORANGE)
-                        batas = time.time() + 90
-                        teks_akhir = ""
-                        stabil = 0
-                        while time.time() < batas and \
-                                not self.stop_event.is_set():
-                            t = baca_teks_kotak_dialog()
-                            if t.strip():
-                                stabil = stabil + 1 if \
-                                    t == teks_akhir else 0
-                                teks_akhir = t
-                                if stabil >= 8:
-                                    break
-                            elif teks_akhir:
-                                # kotak jadi kosong = dialog sudah
-                                # ditutup (tombol Buka diklik user)
-                                break
-                            time.sleep(0.4)
-                        tangkap = urai_nama_dialog(teks_akhir)
+                    cara_tangkap = ""
+                    if snap.get("klik_ocr", True):
+                        time.sleep(0.6)
+                        tangkap = urai_nama_dialog(
+                            baca_teks_kotak_dialog())
+                        cara_tangkap = "kotak File name"
+                        if not tangkap:
+                            tangkap = ocr_baris_terselek_dialog()
+                            cara_tangkap = "OCR baris terselek"
                     if tangkap:
                         antrian = list(tangkap)
                         jumlah = len(antrian)
@@ -8187,32 +8411,18 @@ class CutMotionsTab(PerekamAksiMixin):
                             tampil += ", ... (total {} video)".format(
                                 len(antrian))
                         self._set_status(
-                            "TANGKAP DARI DIALOG: {} video masuk "
+                            "KLIK + OCR ({}): {} video terselek masuk "
                             "otomatis ke daftar kartu VIDEO & CAPTION: "
                             "{}. Dipakai caption berurutan lalu "
                             "otomatis dilepas setelah selesai.".format(
-                                len(antrian), tampil), C_GREEN)
+                                cara_tangkap, len(antrian), tampil),
+                            C_GREEN)
                         self.root.after(0, self._segarkan_kartu)
                     else:
                         self._set_status(
-                            "Klik video pertama + tahan SHIFT + panah "
-                            "bawah {}x (memilih {} video dari "
-                            "atas)...".format(
-                                max(0, jumlah - 1), jumlah), C_GREEN)
-                        aksi, _nil = self._langkah_klik(
-                            snap, "pos_video", pos.get("pos_video"),
-                            jeda_dialog, nama="H (video pertama)")
-                        if aksi == "stop":
-                            return
-                        if aksi == "klik" and jumlah > 1:
-                            time.sleep(0.3)
-                            jeda_panah = max(
-                                0.05, jk.get("pos_video", 0.15))
-                            with self.kb.pressed(Key.shift):
-                                for _ in range(jumlah - 1):
-                                    self.kb.press(Key.down)
-                                    self.kb.release(Key.down)
-                                    time.sleep(jeda_panah)
+                            "KLIK + OCR: nama video terselek tidak "
+                            "terbaca - caption memakai antrean/riwayat "
+                            "(cara lama).", C_ORANGE)
                 self._jalankan_ekstra(snap, ekstra_setelah("pos_video"),
                                       jumlah, jeda_dialog, jeda_langkah)
                 self._sleep(max(0.0, jp.get("pos_video", jeda_langkah)))
@@ -8542,6 +8752,7 @@ class CutMotionsTab(PerekamAksiMixin):
             "klik_submit": V["klik_submit"].get(),
             "auto_kirim": bool(V["auto_kirim"].get()),
             "ketik_nama": bool(V["ketik_nama"].get()),   # v6.0
+            "klik_ocr": bool(V["klik_ocr"].get()),       # v8.0
             "baca_ocr": bool(V["baca_ocr"].get()),       # v6.3
             "ocr_area": (list(self.ocr_area) if self.ocr_area else None),
             "posisi": {k: v for k, v in self.posisi.items()},
@@ -8772,6 +8983,8 @@ class CutMotionsTab(PerekamAksiMixin):
         # v6.0: bawaan AKTIF - profil lama yang belum punya kunci ini
         # langsung menikmati nama file yang diketik persis di dialog
         V["ketik_nama"].set(bool(data.get("ketik_nama", True)))
+        # v8.0: KLIK + OCR - bawaan AKTIF utk profil lama
+        V["klik_ocr"].set(bool(data.get("klik_ocr", True)))
         # v6.3: BACA NAMA VIDEO DI LAYAR (OCR) + area pilihannya
         V["baca_ocr"].set(bool(data.get("baca_ocr", False)))
         oa = data.get("ocr_area")
@@ -13491,6 +13704,34 @@ def main():
                         and urai_nama_dialog("*.mp4") == []
                         and urai_nama_dialog("putri.mp4")
                         == ["putri.mp4"]
+                        and baca_teks_kotak_dialog() == ""))
+            # v8.0: KLIK + OCR - deteksi warna & pita baris terselek
+            cek.append(("KLIKOCR_WARNA",
+                        kunci_warna_terselek(0, 120, 215)
+                        and kunci_warna_terselek(0, 103, 192)
+                        and not kunci_warna_terselek(255, 255, 255)
+                        and not kunci_warna_terselek(204, 232, 255)
+                        and not kunci_warna_terselek(40, 40, 40)))
+            im_uji = Image.new("RGB", (240, 120), (255, 255, 255))
+            pxu = im_uji.load()
+            for yy in range(15, 34):
+                for xx in range(8, 232):
+                    pxu[xx, yy] = (0, 120, 215)
+            for yy in range(60, 79):
+                for xx in range(8, 232):
+                    pxu[xx, yy] = (0, 103, 192)
+            band_uji = _band_terselek(im_uji.load(), 240, 120)
+            cek.append(("KLIKOCR_BAND",
+                        len(band_uji) == 2
+                        and band_uji[0][0] < band_uji[1][0]
+                        and band_uji[0][1] - band_uji[0][0] >= 9
+                        and band_uji[1][1] - band_uji[1][0] >= 9))
+            cek.append(("KLIKOCR_AMAN",
+                        pilih_nama_dari_teks_ocr(
+                            "daftar video ku (1).mp4 12/21/2026 8:00 PM")
+                        == "(1).mp4"
+                        and tangkap_baris_terselek(im_uji) == []
+                        and ocr_baris_terselek_dialog() == []
                         and baca_teks_kotak_dialog() == ""))
             for tag, ok in cek:
                 print(tag, bool(ok))
