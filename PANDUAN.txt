@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v7.8 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v7.8.1 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -450,7 +450,21 @@ BARU DI V7.8 - OPSI "CAPTION 1 + NAMA VIDEO + CAPTION 2":
   - Bagian kosong otomatis dilewati; pengaturan tersimpan di
     makro JSON.
 
-  Uji: python cut_uploader.py --selftest-tema  (47 cek).
+
+PERBAIKAN V7.8.1 - NAMA VIDEO & ANGKA KOSONG:
+  Gejala : hasil caption hanya 'EP | Episode #tag' - nama video
+           dan angka tidak muncul.
+  Penyebab: daftar video aplikasi KOSONG saat alur jalan (video
+           dipilih manual di dialog situs, bukan lewat kartu).
+  Solusi : bila daftar kosong, nama otomatis diambil dari antrean
+           kartu VIDEO & CAPTION tab yang sedang jalan, lalu kartu
+           tab pasangan. Bila semua kosong: CAPTION 1 & 2 tetap
+           diketik + PERINGATAN oranye di status.
+  WAJIB  : pilih video lewat tombol PILIH VIDEO di kartu VIDEO &
+           CAPTION (tab CutMotions atau Studio) SEBELUM F6 - nama
+           tersimpan, dipakai upload + caption, lalu dilepas.
+
+  Uji: python cut_uploader.py --selftest-tema  (50 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

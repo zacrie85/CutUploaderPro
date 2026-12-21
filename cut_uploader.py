@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v7.8  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v7.8.1  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -355,6 +355,21 @@
            angka_akhir_video / nama_tanpa_angka_akhir /
            bangun_caption3. Selftest: 7 cek baru CAP3_* di
            --selftest-tema (total 47) - semua True.
+     - v7.8.1: PERBAIKAN nama video & angka kosong pada opsi
+           'Caption 1 + Nama video + Caption 2' (laporan user +
+           rekaman layar: video dipilih MANUAL di dialog situs,
+           kartu aplikasi kosong -> daftar videos kosong ->
+           hasil 'EP | Episode #tag' tanpa nama & angka).
+           Baru helper antrean_kartu_mesin(): bila daftar videos
+           kosong, nama video diambil dari antrean kartu VIDEO &
+           CAPTION tab yang sedang jalan (video_terpilih /
+           _video_terpakai), lalu kartu tab pasangan lewat shell
+           (Studio <-> CutMotions). Bila semua kosong, CAPTION 1 &
+           CAPTION 2 tetap diketik + status PERINGATAN oranye yang
+           jelas ('Pilih video lewat tombol PILIH VIDEO di kartu
+           dulu'). Selftest: 3 cek baru CAP3_FALLBACK_KARTU /
+           CAP3_FALLBACK_PASANGAN / CAP3_WARNING di --selftest-tema
+           (total 50) - semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -472,7 +487,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.8"
+APP_VERSION = "7.8.1"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2393,10 +2408,27 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
             if not nm and videos:
                 nm = videos[idx] if 0 <= idx < len(videos) \
                     else videos[0]
+            # v7.8.1: daftar videos KOSONG (kartu sumber belum diisi -
+            # video dipilih manual di dialog situs - atau AMBIL DATA
+            # DARI menunjuk tab yang kosong) -> jatuh ke antrean kartu
+            # VIDEO & CAPTION tab yang sedang jalan, lalu kartu tab
+            # pasangannya, supaya nama video & angka tetap ada.
+            if not nm:
+                antre = antrean_kartu_mesin(mesin)
+                if antre:
+                    nm = antre[idx] if 0 <= idx < len(antre) \
+                        else antre[0]
             angka = angka_akhir_video(nm) if nm else ""
             nm_tampil = nama_tanpa_angka_akhir(nm) if nm else ""
             teks = bangun_caption3(l.get("cap1"), l.get("cap2"),
                                    nm_tampil, angka)
+            if not nm:
+                mesin._set_status(
+                    "Nama video TIDAK ADA: daftar video & kartu VIDEO & "
+                    "CAPTION kosong (atau OCR gagal) - hanya CAPTION 1 & "
+                    "CAPTION 2 yang diketik. Pilih video lewat tombol "
+                    "PILIH VIDEO di kartu dulu supaya nama + angka ikut "
+                    "terisi.", C_ORANGE)
         elif isi == "Teks sendiri + placeholder":
             if nama_layar:
                 teks = str(l.get("teks") or "")
@@ -2702,6 +2734,49 @@ def bangun_caption3(cap1, cap2, nama, angka):
     if cap2:
         hasil = "{} {}".format(hasil, cap2) if hasil else cap2
     return re.sub(r"\s{2,}", " ", hasil).strip()
+
+
+def antrean_kartu_mesin(mesin):
+    """v7.8.1: kandidat daftar NAMA video dari kartu VIDEO & CAPTION
+    tab yang sedang jalan (dan tab pasangannya).
+
+    Dipakai sbg fallback bila langkah ISI VIDEO & CAPTION dipanggil
+    TANPA daftar videos - mis. kartu sumber masih kosong (video
+    dipilih manual di dialog situs) atau AMBIL DATA DARI menunjuk
+    tab yang kosongnya. Urutan: kartu tab yang jalan dulu, lalu
+    kartu tab pasangan (Studio <-> CutMotions). Kembalikan daftar
+    NAMA file (basename, tanpa path)."""
+    kandidat = []
+
+    def _dari(obj):
+        try:
+            if obj is None:
+                return
+            if hasattr(obj, "_video_terpakai"):
+                kandidat.extend(
+                    os.path.basename(p)
+                    for p in (obj._video_terpakai() or [])
+                    if str(p).strip())
+            elif hasattr(obj, "video_terpilih"):
+                kandidat.extend(
+                    os.path.basename(p)
+                    for p in (obj.video_terpilih or [])
+                    if str(p).strip())
+        except Exception:
+            pass
+
+    # kartu tab yang sedang menjalankan alur
+    _dari(mesin)
+    # lalu kartu tab pasangan lewat shell (tanpa membaca ulang mesin)
+    shell = getattr(mesin, "shell", None)
+    if shell is not None and shell is not mesin:
+        cut = getattr(shell, "tab_cut", None)
+        stu = getattr(shell, "tab_studio", None)
+        if cut is not mesin:
+            _dari(cut)
+        if stu is not mesin:
+            _dari(stu)
+    return kandidat
 
 
 def daftar_video(folder):
@@ -13175,6 +13250,38 @@ def main():
                         and _l78a[0]["cap2"] == "#tag"
                         and bool(_l78b) and _l78b[0]["isi"]
                         == "Caption dasar + nama video"))
+            # v7.8.1: fallback antrean kartu bila daftar videos kosong
+            class _MesinKartu78(_Mesin78):
+                video_terpilih = ["putri kerajaan (3).mp4"]
+
+            m80 = _MesinKartu78()
+            studio_jalankan_langkah(m80, dict(l78), 0, [], "", 1, "")
+            cek.append(("CAP3_FALLBACK_KARTU",
+                        "EP 3 | Episode 3 - putri kerajaan "
+                        "#alamgaib #snackfamily #Drama" in m80.gabung()
+                        and "TIDAK ADA" not in m80.gabung()))
+            # kartu tab pasangan lewat shell (_video_terpakai)
+            class _Cut78(object):
+                def _video_terpakai(self):
+                    return ["film 12.mkv"]
+            class _Shell78(object):
+                tab_cut = _Cut78()
+            class _MesinShell78(_Mesin78):
+                shell = _Shell78()
+
+            m81 = _MesinShell78()
+            studio_jalankan_langkah(m81, dict(l78), 0, [], "", 1, "")
+            cek.append(("CAP3_FALLBACK_PASANGAN",
+                        "EP 12 | Episode 12 - film "
+                        "#alamgaib #snackfamily #Drama"
+                        in m81.gabung()))
+            # semua kosong -> tetap ketik CAPTION 1+2 + PERINGATAN jelas
+            m82 = _Mesin78()
+            studio_jalankan_langkah(m82, dict(l78), 0, [], "", 1, "")
+            cek.append(("CAP3_WARNING",
+                        "EP | Episode #alamgaib #snackfamily #Drama"
+                        in m82.gabung()
+                        and "PILIH VIDEO" in m82.gabung()))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
