@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v7.7 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v7.8 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -424,6 +424,33 @@ BARU DI V7.1 - SCROLLBAR JUGA DI BOX ALUR KERJA MAKRO:
   dulu punya bilah gulir tetap; yang dulu terlewat baru box
   Studio ini. Uji:
   python cut_uploader.py --selftest-vsbtb  (5 cek).
+
+BARU DI V7.8 - OPSI "CAPTION 1 + NAMA VIDEO + CAPTION 2":
+  Permintaan: 1 pilihan lagi di langkah ISI VIDEO & CAPTION
+  dengan angka episode dari akhir nama video.
+
+  Di panel PROPERTI LANGKAH langkah ISI VIDEO & CAPTION
+  (kedua tab) pilih ISI = 'Caption 1 + Nama video + Caption 2',
+  lalu isi 2 kolom baru:
+  - CAPTION 1  : template, boleh memakai {angka} = angka di
+                 AKHIR nama video; {angka} boleh beberapa kali
+                 (mis. 'EP {angka} | Episode {angka}')
+  - CAPTION 2  : penutup, mis. hashtag
+
+  Contoh: video 'putri kerajaan (3)' + CAPTION 1 'EP {angka} |
+  Episode {angka}' + CAPTION 2 '#alamgaib #snackfamily
+  #Drama'  ->  'EP 3 | Episode 3 - putri kerajaan #alamgaib
+  #snackfamily #Drama'
+
+  - Nama video OTOMATIS dari antrean, TANPA angka & kurungnya
+    (angkanya pindah ke CAPTION 1).
+  - Aturan antrean: nama video dipakai SEKALI untuk caption
+    lalu dilepas - begitu seterusnya tiap video baru (pola
+    v6.1). Ikut mode 'Baca nama di layar (OCR)' bila dipilih.
+  - Bagian kosong otomatis dilewati; pengaturan tersimpan di
+    makro JSON.
+
+  Uji: python cut_uploader.py --selftest-tema  (47 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

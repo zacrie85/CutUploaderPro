@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v7.7  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v7.8  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -336,6 +336,25 @@
            Selftest: 3 cek baru TB2_STRIP_ADA/TB2_SEMBUNYI/
            TB2_KEMBALI di --selftest-tema (total 40) -
            semua True.
+     - v7.8: OPSI CAPTION BARU 'Caption 1 + Nama video +
+           Caption 2' di langkah ISI VIDEO & CAPTION (permintaan
+           user). CAPTION 1 ditulis duluan - boleh memakai
+           {angka} = angka di AKHIR nama video ('putri kerajaan
+           (3)' -> '3'), {angka} boleh BEBERAPA KALI (semua
+           diganti angka yang sama) - lalu NAMA VIDEO tanpa
+           angka & tanda kurungnya, lalu CAPTION 2 (mis.
+           hashtag). Contoh user: CAPTION 1 'EP {angka} |
+           Episode {angka}' + video 'putri kerajaan (3)' +
+           CAPTION 2 '#alamgaib #snackfamily #Drama' -> 'EP 3 |
+           Episode 3 - putri kerajaan #alamgaib #snackfamily
+           #Drama'. Aturan user: nama video dari antrean
+           dipakai SEKALI untuk caption lalu dilepas (pola
+           v6.1), ikut mode OCR baca nama di layar. Kolom baru
+           CAPTION 1 & CAPTION 2 di panel PROPERTI LANGKAH
+           (kedua tab), tersimpan di makro JSON. Helper baru:
+           angka_akhir_video / nama_tanpa_angka_akhir /
+           bangun_caption3. Selftest: 7 cek baru CAP3_* di
+           --selftest-tema (total 47) - semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -453,7 +472,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.7"
+APP_VERSION = "7.8"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -1510,9 +1529,17 @@ SUMBER_DATA_OPSI = ("Otomatis (Studio dulu, CutMotions kalau kosong)",
 #       spasi - minus - spasi, lalu caption dasar (mis. 'melati -
 #       #dangdut'). Pilihan ini TETAP video di depan walau kartu
 #       VIDEO & CAPTION memakai urutan 'Caption - Video'.
+# v7.8: tambah "Caption 1 + Nama video + Caption 2" - CAPTION 1
+#       ({angka} = angka di akhir nama video, boleh ditulis
+#       BEBERAPA KALI, semuanya diganti angka yang sama) - nama
+#       video TANPA angka akhir - CAPTION 2 (mis. hashtag). Contoh
+#       user: 'EP {angka} | Episode {angka}' + 'putri kerajaan (3)'
+#       + '#alamgaib #snackfamily #Drama' -> 'EP 3 | Episode 3 -
+#       putri kerajaan #alamgaib #snackfamily #Drama'.
 ISI_VIDEO_OPSI = ("Jumlah video",
                   "Caption dasar + nama video",
                   "Nama video + caption dasar",
+                  "Caption 1 + Nama video + Caption 2",
                   "Nama video saja",
                   "Teks sendiri + placeholder")
 
@@ -1620,6 +1647,10 @@ def studio_langkah_baru(jenis, uid, **isi):
         # v6.3: asal nama video + area layar utk mode OCR
         "sumber_nama": SUMBER_NAMA_OPSI[0],
         "ocr_area": None,      # [x1,y1,x2,y2] area nama di layar
+        # v7.8: CAPTION 1 (template {angka}) & CAPTION 2 (penutup)
+        # utk opsi 'Caption 1 + Nama video + Caption 2'
+        "cap1": "",
+        "cap2": "",
         # LOOP_MULAI
         "jumlah_loop": 2,
         "ikut_video": False,   # ikut jumlah video tab CutMotions
@@ -1731,7 +1762,8 @@ def studio_bersihkan(daftar):
                         l[k] = None
                 else:
                     l[k] = None
-            elif k in ("teks", "catatan", "tombol_kb", "nama"):
+            elif k in ("teks", "catatan", "tombol_kb", "nama",
+                       "cap1", "cap2"):   # cap1/cap2: v7.8
                 l[k] = str(e.get(k) if e.get(k) is not None else l[k])
         hasil.append(l)
     return hasil
@@ -2011,6 +2043,16 @@ def studio_detail_teks(l):
             if len(t) > 26:
                 t = t[:26] + "..."
             teks = "{} | teks: {}".format(pos_t, t or "(kosong)")
+        elif isi == "Caption 1 + Nama video + Caption 2":
+            # v7.8: pratinjau CAPTION 1 & CAPTION 2 di kolom PARAMETER
+            c1 = str(l.get("cap1") or "")
+            if len(c1) > 20:
+                c1 = c1[:20] + "..."
+            c2 = str(l.get("cap2") or "")
+            if len(c2) > 16:
+                c2 = c2[:16] + "..."
+            teks = "{} | cap1: {} | cap2: {}".format(
+                pos_t, c1 or "(kosong)", c2 or "(kosong)")
         else:
             teks = "{} | {}".format(pos_t, isi.lower())
         # v6.3: tanda mode OCR
@@ -2335,6 +2377,26 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
                 teks = compose_caption(caption, nm, video_dulu=True)
             else:
                 teks = (caption or "").strip()
+        elif isi == "Caption 1 + Nama video + Caption 2":
+            # v7.8: CAPTION 1 (template {angka}) - NAMA VIDEO (tanpa
+            # angka akhir) - CAPTION 2. Angka di AKHIR nama video
+            # ('putri kerajaan (3)' -> '3') dipakai di {angka} pada
+            # CAPTION 1 - {angka} boleh ditulis BEBERAPA KALI (semua
+            # diganti angka yang sama, mis. 'EP {angka} | Episode
+            # {angka}' -> 'EP 3 | Episode 3') - lalu angka & tanda
+            # kurungnya DIBUANG dari nama video.
+            # Aturan user: nama video dari antrean dipakai SEKALI
+            # untuk caption lalu dilepas (pola v6.1: daftar video
+            # dikosongkan setelah alur selesai). Ikut mode OCR baca
+            # nama di layar; tanpa OCR pakai urutan daftar video.
+            nm = nama_layar
+            if not nm and videos:
+                nm = videos[idx] if 0 <= idx < len(videos) \
+                    else videos[0]
+            angka = angka_akhir_video(nm) if nm else ""
+            nm_tampil = nama_tanpa_angka_akhir(nm) if nm else ""
+            teks = bangun_caption3(l.get("cap1"), l.get("cap2"),
+                                   nm_tampil, angka)
         elif isi == "Teks sendiri + placeholder":
             if nama_layar:
                 teks = str(l.get("teks") or "")
@@ -2578,6 +2640,68 @@ def compose_caption(caption, filename, video_dulu=None):
             return "{} - {}".format(name, caption)
         return "{} - {}".format(caption, name)
     return name
+
+
+# v7.8: angka di AKHIR nama video utk opsi
+# 'Caption 1 + Nama video + Caption 2' - 'putri kerajaan (3)'
+# -> '3' dipakai di {angka} CAPTION 1 (boleh berkali-kali) lalu
+# DIBUANG dari nama - tanda kurung pembuka ikut dibuang supaya
+# tidak tersisa 'putri kerajaan ('.
+_RE_ANGKA_AKHIR = re.compile(r"\s*\(?\s*(\d+)\s*\)?\s*$")
+
+
+def angka_akhir_video(nama):
+    """v7.8: angka di AKHIR nama video.
+
+    'putri kerajaan (3).mp4' -> '3';  'film 12.mkv' -> '12';
+    tanpa angka di akhir -> ''. Ekstensi dibuang dulu dgn pola
+    buang_ekstensi_akhir (lapisan v7.5) supaya hasil OCR yang
+    masih membawa '.mp4' tetap benar."""
+    dasar = os.path.splitext(os.path.basename(str(nama or "")))[0]
+    dasar = buang_ekstensi_akhir(dasar) or dasar
+    m = _RE_ANGKA_AKHIR.search(dasar)
+    return m.group(1) if m else ""
+
+
+def nama_tanpa_angka_akhir(nama):
+    """v7.8: nama video TANPA angka di akhirnya (angkanya sudah
+    dipindah ke CAPTION 1 lewat {angka}).
+
+    'putri kerajaan (3).mp4' -> 'putri kerajaan';
+    'film 12.mkv' -> 'film';  tanpa angka -> nama apa adanya."""
+    dasar = os.path.splitext(os.path.basename(str(nama or "")))[0]
+    dasar = buang_ekstensi_akhir(dasar) or dasar
+    bersih = _RE_ANGKA_AKHIR.sub("", dasar)
+    return bersih.strip(" -_. ").strip()
+
+
+def bangun_caption3(cap1, cap2, nama, angka):
+    """v7.8: susun 'Caption 1 + Nama video + Caption 2'.
+
+    cap1  : template CAPTION 1; {angka} diganti angka akhir nama
+            video dan BOLEH DITULIS BEBERAPA KALI ('EP {angka} |
+            Episode {angka}' + '3' -> 'EP 3 | Episode 3').
+    nama  : nama video TANPA angka akhir (sudah lewat
+            nama_tanpa_angka_akhir).
+    cap2  : teks penutup (mis. hashtag).
+
+    Hasil: 'CAPTION 1 - NAMA VIDEO CAPTION 2'; bagian kosong
+    dilewati, spasi ganda dirapatkan. Contoh user: 'EP {angka} |
+    Episode {angka}' + 'putri kerajaan' + '#alamgaib #snackfamily
+    #Drama' + angka '3' -> 'EP 3 | Episode 3 - putri kerajaan
+    #alamgaib #snackfamily #Drama'."""
+    cap1 = re.sub(r"\s{2,}", " ", str(cap1 or "").replace(
+        "{angka}", str(angka or ""))).strip()
+    cap1 = cap1.strip(" -|").strip()
+    nama = str(nama or "").strip()
+    cap2 = re.sub(r"\s{2,}", " ", str(cap2 or "")).strip()
+    if cap1 and nama:
+        hasil = "{} - {}".format(cap1, nama)
+    else:
+        hasil = cap1 or nama
+    if cap2:
+        hasil = "{} {}".format(hasil, cap2) if hasil else cap2
+    return re.sub(r"\s{2,}", " ", hasil).strip()
 
 
 def daftar_video(folder):
@@ -4935,6 +5059,9 @@ class CutMotionsTab(PerekamAksiMixin):
                 ocr_teks = "({},{}) - ({},{})".format(*oa)
             else:
                 ocr_teks = "belum dipilih"
+            # v7.8: CAPTION 1 (template {angka}) & CAPTION 2
+            self.pv["cap1"] = tk.StringVar(value=str(l.get("cap1") or ""))
+            self.pv["cap2"] = tk.StringVar(value=str(l.get("cap2") or ""))
             self.pv["ocr_txt"] = tk.StringVar(value=ocr_teks)
             r = self._baris_prop("YANG DIKETIK OTOMATIS:")
             tk.OptionMenu(r, self.pv["isi"],
@@ -4948,9 +5075,33 @@ class CutMotionsTab(PerekamAksiMixin):
                           "#dangdut' (judul video DI DEPAN, spasi - "
                           "minus - spasi, lalu caption; tetap begitu "
                           "walau kartu pilih urutan lain).  Nama video "
-                          "saja = mis. 'melati'.",
+                          "saja = mis. 'melati'.  Caption 1 + Nama "
+                          "video + Caption 2 (v7.8) = isi kolom "
+                          "CAPTION 1 & CAPTION 2 di bawah.",
                      bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
                      wraplength=860, justify="left").pack(fill="x")
+            # v7.8: CAPTION 1 ({angka}) - nama video - CAPTION 2
+            r = self._baris_prop("CAPTION 1 (v7.8 - pakai {angka})")
+            self._ent_prop(r, self.pv["cap1"], 40, tengah=False)
+            tk.Label(self.prop_body,
+                     text="Dipakai kalau pilihan di atas = 'Caption 1 + "
+                          "Nama video + Caption 2'. Urutannya: CAPTION 1 "
+                          "dulu, lalu NAMA VIDEO tanpa angka akhirnya, "
+                          "lalu CAPTION 2. {angka} = angka di AKHIR nama "
+                          "video: 'putri kerajaan (3)' -> '3'; boleh "
+                          "ditulis BEBERAPA KALI (semuanya diganti "
+                          "angka yang sama). Contoh: CAPTION 1 'EP "
+                          "{angka} | Episode {angka}' + video 'putri "
+                          "kerajaan (3)' + CAPTION 2 '#alamgaib "
+                          "#snackfamily #Drama' = 'EP 3 | Episode 3 - "
+                          "putri kerajaan #alamgaib #snackfamily "
+                          "#Drama'. Nama video dari antrean dipakai "
+                          "SEKALI untuk caption lalu dilepas - begitu "
+                          "pula video berikutnya.",
+                     bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
+                     wraplength=860, justify="left").pack(fill="x")
+            r = self._baris_prop("CAPTION 2 (penutup, mis. hashtag)")
+            self._ent_prop(r, self.pv["cap2"], 40, tengah=False)
             # v6.3: ASAL NAMA VIDEO - anti salah urutan di fase caption
             r = self._baris_prop("ASAL NAMA VIDEO (v6.3)")
             tk.OptionMenu(r, self.pv["sumber_nama"],
@@ -5141,6 +5292,9 @@ class CutMotionsTab(PerekamAksiMixin):
                 l["sumber_nama"] = (sn if sn in SUMBER_NAMA_OPSI
                                     else SUMBER_NAMA_OPSI[0])
             l["teks"] = self.pv["teks"].get()
+            # v7.8: CAPTION 1 & CAPTION 2
+            l["cap1"] = self.pv["cap1"].get()
+            l["cap2"] = self.pv["cap2"].get()
             l["ctrl_a"] = bool(self.pv["ctrl_a"].get())
             l["enter"] = bool(self.pv["enter"].get())
         elif jenis == "TOMBOL":
@@ -9894,6 +10048,9 @@ class StudioMakroTab(PerekamAksiMixin):
                 ocr_teks = "({},{}) - ({},{})".format(*oa)
             else:
                 ocr_teks = "belum dipilih"
+            # v7.8: CAPTION 1 (template {angka}) & CAPTION 2
+            self.pv["cap1"] = tk.StringVar(value=str(l.get("cap1") or ""))
+            self.pv["cap2"] = tk.StringVar(value=str(l.get("cap2") or ""))
             self.pv["ocr_txt"] = tk.StringVar(value=ocr_teks)
             r = self._baris_prop("YANG DIKETIK OTOMATIS:")
             tk.OptionMenu(r, self.pv["isi"],
@@ -9909,9 +10066,33 @@ class StudioMakroTab(PerekamAksiMixin):
                           "'melati - #dangdut' (judul DI DEPAN, spasi - "
                           "minus - spasi, lalu caption; tetap begitu walau "
                           "kartu pilih urutan lain).  Nama video saja = "
-                          "mis. 'melati'.",
+                          "mis. 'melati'.  Caption 1 + Nama video + "
+                          "Caption 2 (v7.8) = isi kolom CAPTION 1 & "
+                          "CAPTION 2 di bawah.",
                      bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
                      wraplength=860, justify="left").pack(fill="x")
+            # v7.8: CAPTION 1 ({angka}) - nama video - CAPTION 2
+            r = self._baris_prop("CAPTION 1 (v7.8 - pakai {angka})")
+            self._ent_prop(r, self.pv["cap1"], 40, tengah=False)
+            tk.Label(self.prop_body,
+                     text="Dipakai kalau pilihan di atas = 'Caption 1 + "
+                          "Nama video + Caption 2'. Urutannya: CAPTION 1 "
+                          "dulu, lalu NAMA VIDEO tanpa angka akhirnya, "
+                          "lalu CAPTION 2. {angka} = angka di AKHIR nama "
+                          "video: 'putri kerajaan (3)' -> '3'; boleh "
+                          "ditulis BEBERAPA KALI (semuanya diganti "
+                          "angka yang sama). Contoh: CAPTION 1 'EP "
+                          "{angka} | Episode {angka}' + video 'putri "
+                          "kerajaan (3)' + CAPTION 2 '#alamgaib "
+                          "#snackfamily #Drama' = 'EP 3 | Episode 3 - "
+                          "putri kerajaan #alamgaib #snackfamily "
+                          "#Drama'. Nama video dari antrean dipakai "
+                          "SEKALI untuk caption lalu dilepas - begitu "
+                          "pula video berikutnya.",
+                     bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
+                     wraplength=860, justify="left").pack(fill="x")
+            r = self._baris_prop("CAPTION 2 (penutup, mis. hashtag)")
+            self._ent_prop(r, self.pv["cap2"], 40, tengah=False)
             # v6.3: ASAL NAMA VIDEO - urutan daftar ATAU baca layar (OCR)
             r = self._baris_prop("ASAL NAMA VIDEO (v6.3)")
             tk.OptionMenu(r, self.pv["sumber_nama"],
@@ -10113,6 +10294,9 @@ class StudioMakroTab(PerekamAksiMixin):
                 l["sumber_nama"] = (sn if sn in SUMBER_NAMA_OPSI
                                     else SUMBER_NAMA_OPSI[0])
             l["teks"] = self.pv["teks"].get()
+            # v7.8: CAPTION 1 & CAPTION 2
+            l["cap1"] = self.pv["cap1"].get()
+            l["cap2"] = self.pv["cap2"].get()
             l["ctrl_a"] = bool(self.pv["ctrl_a"].get())
             l["enter"] = bool(self.pv["enter"].get())
         elif jenis == "TOMBOL":
@@ -12895,6 +13079,102 @@ def main():
                         app.tab_studio.tb2.winfo_ismapped() == 1 and
                         strip_tb2.tersembunyi() is False and
                         strip_tb2.btn.cget("text") == "\u25b2"))
+            # 10) v7.8: opsi 'Caption 1 + Nama video + Caption 2'
+            cek.append(("CAP3_OPSI_ADA",
+                        "Caption 1 + Nama video + Caption 2"
+                        in ISI_VIDEO_OPSI and ISI_VIDEO_OPSI[3]
+                        == "Caption 1 + Nama video + Caption 2"))
+            cek.append(("CAP3_ANGKA_AKHIR",
+                        angka_akhir_video("putri kerajaan (3).mp4")
+                        == "3" and angka_akhir_video("film 12.mkv")
+                        == "12" and angka_akhir_video("tanpa angka")
+                        == ""))
+            cek.append(("CAP3_NAMA_TANPA_ANGKA",
+                        nama_tanpa_angka_akhir(
+                            "putri kerajaan (3).mp4")
+                        == "putri kerajaan"
+                        and nama_tanpa_angka_akhir("film 12.mkv")
+                        == "film"
+                        and nama_tanpa_angka_akhir("tanpa angka")
+                        == "tanpa angka"))
+            cek.append(("CAP3_BANGUN",
+                        bangun_caption3("EP {angka} | Episode {angka}",
+                                        "#alamgaib #snackfamily #Drama",
+                                        "putri kerajaan", "3")
+                        == "EP 3 | Episode 3 - putri kerajaan "
+                           "#alamgaib #snackfamily #Drama"
+                        and bangun_caption3("", "#tag", "nama", "")
+                        == "nama #tag"
+                        and bangun_caption3("EP {angka}", "", "nama",
+                                            "7") == "EP 7 - nama"))
+            # eksekutor beneran (pola KLIP v7.4)
+            class _Mesin78(object):
+                """Mesin palsu: tangkap pesan status saja."""
+
+                def __init__(self):
+                    self.pesan = []
+
+                    class _Ev(object):
+                        def is_set(self):
+                            return False
+                    self.stop_event = _Ev()
+
+                def _sleep(self, _s):
+                    pass
+
+                def _set_status(self, msg, _w=None):
+                    self.pesan.append(str(msg))
+
+                def gabung(self):
+                    return " | ".join(self.pesan)
+
+            m78 = _Mesin78()
+            l78 = studio_langkah_baru("VIDEO_CAPTION", "u78")
+            l78["posisi"] = None
+            l78["isi"] = "Caption 1 + Nama video + Caption 2"
+            l78["cap1"] = "EP {angka} | Episode {angka}"
+            l78["cap2"] = "#alamgaib #snackfamily #Drama"
+            studio_jalankan_langkah(m78, l78, 0,
+                                    ["putri kerajaan (3).mp4"], "", 1,
+                                    "")
+            cek.append(("CAP3_JALAN",
+                        "EP 3 | Episode 3 - putri kerajaan "
+                        "#alamgaib #snackfamily #Drama"
+                        in m78.gabung()))
+            # ikut OCR: nama dibaca layar, angka tetap dari nama itu
+            asli_ocr78 = globals()["baca_nama_video_layar"]
+            globals()["baca_nama_video_layar"] = (
+                lambda mesin, l, kandidat=None:
+                ("putri kerajaan (3)", "ok"))
+            try:
+                m79 = _Mesin78()
+                l79 = dict(l78,
+                           sumber_nama="Baca nama di layar (OCR)")
+                studio_jalankan_langkah(m79, l79, 0, ["salah.mp4"],
+                                        "", 1, "")
+                cek.append(("CAP3_OCR",
+                            "EP 3 | Episode 3 - putri kerajaan "
+                            "#alamgaib #snackfamily #Drama"
+                            in m79.gabung()))
+            finally:
+                globals()["baca_nama_video_layar"] = asli_ocr78
+            # sanitasi muat JSON: cap1/cap2 lolos, isi asing ditolak
+            _l78a = studio_bersihkan([{
+                "jenis": "VIDEO_CAPTION", "uid": "u80",
+                "isi": "Caption 1 + Nama video + Caption 2",
+                "cap1": "EP {angka} | Episode {angka}",
+                "cap2": "#tag"}])
+            _l78b = studio_bersihkan([{
+                "jenis": "VIDEO_CAPTION", "uid": "u81",
+                "isi": "aneh"}])
+            cek.append(("CAP3_SANITASI",
+                        bool(_l78a) and _l78a[0]["isi"]
+                        == "Caption 1 + Nama video + Caption 2"
+                        and _l78a[0]["cap1"]
+                        == "EP {angka} | Episode {angka}"
+                        and _l78a[0]["cap2"] == "#tag"
+                        and bool(_l78b) and _l78b[0]["isi"]
+                        == "Caption dasar + nama video"))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
