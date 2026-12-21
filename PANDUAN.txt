@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v7.8.1 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v7.9 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -464,7 +464,21 @@ PERBAIKAN V7.8.1 - NAMA VIDEO & ANGKA KOSONG:
            CAPTION (tab CutMotions atau Studio) SEBELUM F6 - nama
            tersimpan, dipakai upload + caption, lalu dilepas.
 
-  Uji: python cut_uploader.py --selftest-tema  (50 cek).
+
+FITUR BARU V7.9 - TANGKAP DARI DIALOG SITUS:
+  Tidak perlu memasukkan video dulu ke kartu! Bila antrean kartu
+  VIDEO & CAPTION kosong, saat alur membuka dialog 'Buka file'
+  di situs, aplikasi MENUNGGU kamu memilih video MANUAL (maks 90
+  detik), membaca nama yang diselek dari kotak 'File name'
+  Windows, lalu memasukkannya OTOMATIS ke daftar kartu (daftar
+  bernomor langsung terisi sesuai jumlah pilihan). Nama dipakai
+  caption berurutan lalu TERHAPUS OTOMATIS setelah caption
+  selesai (aturan antrean v6.1).
+  Catatan: pilih video seperti biasa di dialog (klik/klik+Ctrl/
+  seret); begitu selesai klik 'Buka', proses upload & caption
+  berlanjut dengan nama persis yang kamu pilih.
+
+  Uji: python cut_uploader.py --selftest-tema  (53 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

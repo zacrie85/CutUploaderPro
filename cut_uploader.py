@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v7.8.1  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v7.9  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -370,6 +370,27 @@
            dulu'). Selftest: 3 cek baru CAP3_FALLBACK_KARTU /
            CAP3_FALLBACK_PASANGAN / CAP3_WARNING di --selftest-tema
            (total 50) - semua True.
+     - v7.9: FITUR BARU 'TANGKAP DARI DIALOG SITUS' (permintaan
+           user dgn gambar referensi kartu): TIDAK PERLU isi kartu
+           lewat PILIH VIDEO dulu - bila antrean kartu kosong,
+           langkah H alur CutMotions kini MENUNGGU user memilih
+           video MANUAL di dialog 'Buka file' situs (maks 90 dtk,
+           berhenti cepat begitu Buka diklik / nama stabil), lalu
+           membaca isi kotak 'File name' Windows (ctypes user32:
+           ComboBoxEx32->ComboBox->Edit dialog #32770; fallback
+           Edit ID 1148/1152) dan memasukkan nama yang diselek
+           OTOMATIS ke antrean kartu VIDEO & CAPTION - daftar
+           bernomor di kartu langsung menampilkan video yang
+           diselek (sesuai jumlah pilihan), nama dipakai caption
+           berurutan, lalu dilepas otomatis (aturan v6.1 di
+           _finish). Helper baru: urai_nama_dialog() (format kutip
+           multi-file / titik koma / satu file, basename, buang
+           wildcard) + baca_teks_kotak_dialog() (Windows saja,
+           aman di OS lain). Metode baru _segarkan_kartu() (update
+           daftar/kartu via root.after dari thread alur). Selftest:
+           3 cek baru DIALOG_URAI_KUTIP / DIALOG_URAI_TITIK_KOMA /
+           DIALOG_URAI_TAK_WAJAR di --selftest-tema (total 53) -
+           semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -487,7 +508,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "7.8.1"
+APP_VERSION = "7.9"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2777,6 +2798,117 @@ def antrean_kartu_mesin(mesin):
         if stu is not mesin:
             _dari(stu)
     return kandidat
+
+
+# ------------------------------------------------------------
+# v7.9: TANGKAP DARI DIALOG SITUS - bila antrean kartu kosong, alur
+# menunggu user memilih video MANUAL di dialog 'Buka file' Windows,
+# membaca isi kotak 'File name' dialog, lalu memasukkan nama yang
+# diselek OTOMATIS ke antrean kartu VIDEO & CAPTION (dipakai caption
+# berurutan, lalu dilepas oleh aturan v6.1 di _finish).
+# ------------------------------------------------------------
+
+def urai_nama_dialog(teks):
+    """v7.9: ubah isi kotak 'File name' dialog jadi daftar nama file.
+
+    Format dialog Windows yang ditangani:
+    - banyak file : "a.mp4" "b (12).mp4"  (dikutip, spasi)
+    - gaya lama   : a.mp4; b.mp4          (dipisah titik koma)
+    - satu file   : a.mp4
+    Nama dipangkas jadi basename; jalur folder, wildcard, dan isian
+    kosong dibuang. Urutan hasil = urutan pilihan user.
+    """
+    if not teks:
+        return []
+    teks = str(teks).strip()
+    if '"' in teks:
+        bagian = re.findall(r'"([^"]+)"', teks)
+    elif ";" in teks:
+        bagian = teks.split(";")
+    elif "\n" in teks:
+        bagian = teks.splitlines()
+    else:
+        bagian = [teks]
+    hasil = []
+    for p in bagian:
+        p = str(p).strip()
+        if not p or "*" in p or "?" in p:
+            continue
+        p = re.split(r"[\\/]+", p)[-1].strip()
+        if p:
+            hasil.append(p)
+    return hasil
+
+
+def baca_teks_kotak_dialog():
+    """v7.9 (hanya Windows): baca isi kotak 'File name' dialog Buka
+    file yang sedang tampil. Kembalikan teks mentah ('' bila tidak
+    ada dialog / bukan Windows / gagal - selalu aman dipanggil)."""
+    if os.name != "nt":
+        return ""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        user32.FindWindowExW.restype = ctypes.c_void_p
+        user32.IsWindowVisible.restype = ctypes.c_bool
+        buf = ctypes.create_unicode_buffer(1024)
+
+        def teks_jendela(h):
+            n = user32.GetWindowTextW(h, buf, 1024)
+            return buf.value if n else ""
+
+        def kelas_jendela(h):
+            b = ctypes.create_unicode_buffer(256)
+            user32.GetClassNameW(h, b, 256)
+            return b.value
+
+        # utamakan dialog foreground (dialog Buka selalu paling depan)
+        kandidat = []
+        fg = user32.GetForegroundWindow()
+        if fg and kelas_jendela(fg) == "#32770":
+            kandidat.append(fg)
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p,
+                            ctypes.c_void_p)
+        def kumpul(h, _l):
+            try:
+                if user32.IsWindowVisible(h) and \
+                        kelas_jendela(h) == "#32770" and \
+                        h not in kandidat:
+                    kandidat.append(h)
+            except Exception:
+                pass
+            return True
+
+        user32.EnumWindows(kumpul, None)
+        for d in kandidat:
+            # dialog modern: ComboBoxEx32 -> ComboBox -> Edit
+            cbx = user32.FindWindowExW(d, None, "ComboBoxEx32", None)
+            cb = user32.FindWindowExW(d, None, "ComboBox", None) \
+                if not cbx else cbx
+            if cb and kelas_jendela(cb) != "ComboBox":
+                cb = user32.FindWindowExW(cb, None, "ComboBox", None)
+            if cb:
+                ed = user32.FindWindowExW(cb, None, "Edit", None)
+                if ed:
+                    t = teks_jendela(ed)
+                    if t.strip():
+                        return t
+            # dialog lama: Edit langsung dgn ID kotak nama (1148/1152)
+            ed = user32.FindWindowExW(d, None, "Edit", None)
+            while ed:
+                try:
+                    if user32.GetDlgCtrlID(ed) in (1148, 1152):
+                        t = teks_jendela(ed)
+                        if t.strip():
+                            return t
+                except Exception:
+                    pass
+                ed = user32.FindWindowExW(d, ed, "Edit", None)
+        return ""
+    except Exception:
+        return ""
 
 
 def daftar_video(folder):
@@ -8014,23 +8146,73 @@ class CutMotionsTab(PerekamAksiMixin):
                             "caption dipilih.".format(len(antrian)),
                             C_GREEN)
                 else:
-                    self._set_status(
-                        "Klik video pertama + tahan SHIFT + panah bawah "
-                        "{}x (memilih {} video dari atas)...".format(
-                            max(0, jumlah - 1), jumlah), C_GREEN)
-                    aksi, _nil = self._langkah_klik(
-                        snap, "pos_video", pos.get("pos_video"),
-                        jeda_dialog, nama="H (video pertama)")
-                    if aksi == "stop":
-                        return
-                    if aksi == "klik" and jumlah > 1:
-                        time.sleep(0.3)
-                        jeda_panah = max(0.05, jk.get("pos_video", 0.15))
-                        with self.kb.pressed(Key.shift):
-                            for _ in range(jumlah - 1):
-                                self.kb.press(Key.down)
-                                self.kb.release(Key.down)
-                                time.sleep(jeda_panah)
+                    # v7.9: TANGKAP DARI DIALOG SITUS - antrean kartu
+                    # kosong -> tunggu user memilih video MANUAL di
+                    # dialog 'Buka file', baca nama dari kotak 'File
+                    # name', lalu masukkan otomatis ke antrean kartu
+                    # VIDEO & CAPTION (dipakai caption berurutan lalu
+                    # dilepas - aturan v6.1 di _finish).
+                    tangkap = []
+                    if os.name == "nt":
+                        self._set_status(
+                            "Antrean kartu kosong - sekarang PILIH "
+                            "video MANUAL di dialog (maks 90 detik). "
+                            "Nama yang diselek MASUK OTOMATIS ke "
+                            "daftar kartu VIDEO & CAPTION...", C_ORANGE)
+                        batas = time.time() + 90
+                        teks_akhir = ""
+                        stabil = 0
+                        while time.time() < batas and \
+                                not self.stop_event.is_set():
+                            t = baca_teks_kotak_dialog()
+                            if t.strip():
+                                stabil = stabil + 1 if \
+                                    t == teks_akhir else 0
+                                teks_akhir = t
+                                if stabil >= 8:
+                                    break
+                            elif teks_akhir:
+                                # kotak jadi kosong = dialog sudah
+                                # ditutup (tombol Buka diklik user)
+                                break
+                            time.sleep(0.4)
+                        tangkap = urai_nama_dialog(teks_akhir)
+                    if tangkap:
+                        antrian = list(tangkap)
+                        jumlah = len(antrian)
+                        self.video_terpilih = list(tangkap)
+                        self._save_settings()
+                        tampil = ", ".join(antrian[:5])
+                        if len(antrian) > 5:
+                            tampil += ", ... (total {} video)".format(
+                                len(antrian))
+                        self._set_status(
+                            "TANGKAP DARI DIALOG: {} video masuk "
+                            "otomatis ke daftar kartu VIDEO & CAPTION: "
+                            "{}. Dipakai caption berurutan lalu "
+                            "otomatis dilepas setelah selesai.".format(
+                                len(antrian), tampil), C_GREEN)
+                        self.root.after(0, self._segarkan_kartu)
+                    else:
+                        self._set_status(
+                            "Klik video pertama + tahan SHIFT + panah "
+                            "bawah {}x (memilih {} video dari "
+                            "atas)...".format(
+                                max(0, jumlah - 1), jumlah), C_GREEN)
+                        aksi, _nil = self._langkah_klik(
+                            snap, "pos_video", pos.get("pos_video"),
+                            jeda_dialog, nama="H (video pertama)")
+                        if aksi == "stop":
+                            return
+                        if aksi == "klik" and jumlah > 1:
+                            time.sleep(0.3)
+                            jeda_panah = max(
+                                0.05, jk.get("pos_video", 0.15))
+                            with self.kb.pressed(Key.shift):
+                                for _ in range(jumlah - 1):
+                                    self.kb.press(Key.down)
+                                    self.kb.release(Key.down)
+                                    time.sleep(jeda_panah)
                 self._jalankan_ekstra(snap, ekstra_setelah("pos_video"),
                                       jumlah, jeda_dialog, jeda_langkah)
                 self._sleep(max(0.0, jp.get("pos_video", jeda_langkah)))
@@ -8303,6 +8485,17 @@ class CutMotionsTab(PerekamAksiMixin):
                     fg=C_GREEN)
             self._update_count()
         self.root.after(0, do)
+
+    def _segarkan_kartu(self):
+        """v7.9: segarkan daftar & kartu video (dipanggil via
+        root.after dari thread alur setelah tangkapan nama dari
+        dialog situs - update Tk wajib di thread utama)."""
+        try:
+            self._refresh_video_list()
+            self._update_count()
+            self._update_preview()
+        except Exception:
+            pass
 
     def _stop(self):
         if self.running:
@@ -13282,6 +13475,23 @@ def main():
                         "EP | Episode #alamgaib #snackfamily #Drama"
                         in m82.gabung()
                         and "PILIH VIDEO" in m82.gabung()))
+            # v7.9: TANGKAP DARI DIALOG SITUS - urai isi kotak
+            # 'File name' dialog jadi daftar nama video
+            cek.append(("DIALOG_URAI_KUTIP",
+                        urai_nama_dialog('"a (1).mp4" "b (12).mp4"')
+                        == ["a (1).mp4", "b (12).mp4"]
+                        and angka_akhir_video("b (12).mp4") == "12"
+                        and nama_tanpa_angka_akhir("b (12).mp4") == "b"))
+            cek.append(("DIALOG_URAI_TITIK_KOMA",
+                        urai_nama_dialog("C:\\vid\\putri kerajaan "
+                                         "(3).mp4; film 12.mkv")
+                        == ["putri kerajaan (3).mp4", "film 12.mkv"]))
+            cek.append(("DIALOG_URAI_TAK_WAJAR",
+                        urai_nama_dialog("") == []
+                        and urai_nama_dialog("*.mp4") == []
+                        and urai_nama_dialog("putri.mp4")
+                        == ["putri.mp4"]
+                        and baca_teks_kotak_dialog() == ""))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
