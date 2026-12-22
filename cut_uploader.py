@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.1  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -474,6 +474,13 @@
            DISELEK (0 = ikut kartu), JEDA SEBELUM SHIFT+PANAH.
            Persist JSON via studio_bersihkan (jumlah_ocr). Selftest:
            +STUDIO_PILIHOCR (total 60) - semua True.
+     - v8.3.1: PERBAIKAN - panel PROPERTI langkah PILIHOCR kini
+           menampilkan baris POSISI X , Y + tombol AMBIL (5 dtk) +
+           LIHAT (sebelumnya baris X,Y hanya dirender utk jenis
+           KLIK/TANGGAL_JAM/VIDEO_CAPTION, jadi titik langkah
+           klik+ocr TIDAK BISA diatur dari panel - detail tabel
+           selalu 'belum diatur' dan langkah dilewati saat jalan).
+           Uji ulang: tema 60/60 True, regresi 19/19 hijau.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -591,7 +598,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3"
+APP_VERSION = "8.3.1"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -5629,7 +5636,7 @@ class CutMotionsTab(PerekamAksiMixin):
         self._ent_prop(r, self.pv["jeda"], 6)
 
         pos = l.get("posisi")
-        if jenis in ("KLIK", "TANGGAL_JAM", "VIDEO_CAPTION"):
+        if jenis in ("KLIK", "TANGGAL_JAM", "VIDEO_CAPTION", "PILIHOCR"):
             self.pv["x"] = tk.StringVar(value=str(pos[0]) if pos else "")
             self.pv["y"] = tk.StringVar(value=str(pos[1]) if pos else "")
             r = self._baris_prop("POSISI KLIK DULU (opsional) X , Y")
@@ -10707,7 +10714,7 @@ class StudioMakroTab(PerekamAksiMixin):
         self._ent_prop(r, self.pv["jeda"], 6)
 
         pos = l.get("posisi")
-        if jenis in ("KLIK", "TANGGAL_JAM", "VIDEO_CAPTION"):
+        if jenis in ("KLIK", "TANGGAL_JAM", "VIDEO_CAPTION", "PILIHOCR"):
             self.pv["x"] = tk.StringVar(value=str(pos[0]) if pos else "")
             self.pv["y"] = tk.StringVar(value=str(pos[1]) if pos else "")
             r = self._baris_prop("POSISI KLIK DULU (opsional) X , Y")

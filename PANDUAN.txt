@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.1 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
