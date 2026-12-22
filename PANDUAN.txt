@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.1 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.2 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -498,6 +498,14 @@ FITUR BARU V8.0 - KLIK + OCR:
   (mis. 5) karena menentukan berapa kali SHIFT+panah bawah.
   Bila bacaan gagal dan kartu kosong, alur berhenti dengan
   pesan jelas (bukan caption kosong).
+  PERBAIKAN V8.2: dialog DARK MODE (baris terselek ABU) kini
+  terbaca - deteksi baris adaptif bebas tema (bukan cuma biru).
+  Dialog List DUA KOLOM dibaca PER KOLOM, urut maju kolom
+  (sama dgn urutan SHIFT+panah). Nama tanpa ekstensi tetap
+  terbaca (token tanggal/jam dibuang). Kotak File name dicoba
+  dari banyak kandidat Edit. Bila gagal, status bar menampilkan
+  DIAGNOSA: 'dialog=... kotak=... mesin=... sel=...' - kirim
+  screenshot itu ke developer bila masih meleset.
 
   Uji: python cut_uploader.py --selftest-tema  (56 cek).
 

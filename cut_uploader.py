@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.1  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.2  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -429,6 +429,31 @@
            pesan jelas (bukan caption kosong); bila kartu terisi,
            perilaku lama (caption pakai antrean kartu) tetap.
            Pesan gerbang ditambah hint 'aktifkan KLIK + OCR'.
+     - v8.2: KLIK + OCR DIAKSES ULANG (laporan user dgn 3 screenshot:
+           dialog DARK MODE dgn baris terselek ABU + tampilan List
+           DUA KOLOM (testes (1)-(13) kiri, (14)-(26) kanan) + tombol
+           Open bahasa Inggris). Tiga pembaruan besar: (1) deteksi
+           baris kini ADAPTIF BEBAS TEMA - latar dominan gambar
+           dihitung (_latar_dominan), baris terselek = ada run piksel
+           beda-dari-latar >= 60 px (pita highlight SOLID apapun
+           warnanya: biru Win10, biru muda Win11, ABU dark mode);
+           teks nama (run pendek), ikon & hover tidak lolos;
+           (2) OCR per SEL kolom (_sel_terselek): di tiap pita,
+           kolom x yang >= 60% tingginya warna highlight solid
+           jadi satu sel - List dua kolom dibaca TERPISAH per kolom
+           dan diurut MAJU KOLOM (x dulu lalu y) = persis urutan
+           SHIFT+panah bawah Windows; (3) nama TANPA ekstensi:
+           bersihkan_nama_ocr membuang token tanggal/jam ('testes
+           (1) 12/21/2026 8:00 PM' -> 'testes (1)'). Pembaca kotak
+           File name dicoba BANYAK kandidat Edit (ID 1152/1148
+           didahulukan + rantai ComboBoxEx32/ComboBox + semua Edit
+           lain) dgn WM_GETTEXT + fallback GetWindowTextW
+           (_baca_teks_edit). Saat gagal, status kini memuat
+           DIAGNOSA 'dialog=... kotak=... mesin=... sel=...' 
+           (diag_klik_ocr) supaya ketahuan DI MANA macet. Tombol
+           Open/Buka bahasa apa pun tidak berpengaruh (pencarian
+           hanya kelas jendela). Selftest: +KLIKOCR_BAND_GELAP /
+           KLIKOCR_SEL / KLIKOCR_NAMA (total 59) - semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -546,7 +571,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.1"
+APP_VERSION = "8.2"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2878,11 +2903,29 @@ def urai_nama_dialog(teks):
     return hasil
 
 
+# v8.2: DIAGNOSA tangkapan terakhir KLIK + OCR (ditampilkan di pesan
+# status saat gagal - supaya kelihatan DI MANA macetnya)
+_DIAG_DIALOG = "belum"
+_DIAG_KOTAK = "belum"
+_DIAG_PITA = "belum"
+_DIAG_MESIN = ""
+
+
+def diag_klik_ocr():
+    """v8.2: ringkasan diagnosa tangkapan terakhir (status gagal)."""
+    return ("dialog={} kotak={} mesin={} sel={}".format(
+        _DIAG_DIALOG, _DIAG_KOTAK,
+        _DIAG_MESIN or "tidak-ada", _DIAG_PITA))
+
+
 def temukan_dialog_buka_file():
     """v8.0 (Windows): cari jendela dialog 'Buka file' (#32770)
     yang sedang tampil (harus memuat daftar file SHELLDLL_DefView
-    atau kotak nama ComboBoxEx32). Kembalikan handle, atau None."""
+    atau kotak nama ComboBoxEx32). Kembalikan handle, atau None.
+    v8.2: hasil dicatat utk diagnosa."""
+    global _DIAG_DIALOG
     if os.name != "nt":
+        _DIAG_DIALOG = "bukan-windows"
         return None
     try:
         import ctypes
@@ -2920,18 +2963,46 @@ def temukan_dialog_buka_file():
                                     None) or \
                     user32.FindWindowExW(d, None, "ComboBoxEx32",
                                          None):
+                _DIAG_DIALOG = "ketemu"
                 return d
+        _DIAG_DIALOG = "tidak-ketemu"
         return None
+    except Exception as e:
+        _DIAG_DIALOG = "error:" + str(e)[:40]
+        return None
+
+
+def _baca_teks_edit(user32, ed):
+    """v8.2: baca teks satu kontrol Edit lintas proses:
+    WM_GETTEXT (SendMessageTimeoutW) dulu, fallback GetWindowTextW."""
+    buf = ctypes.create_unicode_buffer(4096)
+    n = ctypes.c_size_t(0)
+    ok = None
+    try:
+        ok = user32.SendMessageTimeoutW(
+            ed, 0x000D, 4096, ctypes.cast(buf, ctypes.c_void_p),
+            0x0002, 1000, ctypes.byref(n))  # WM_GETTEXT|ABORTIFHUNG
     except Exception:
-        return None
+        ok = None
+    if ok and buf.value:
+        return buf.value
+    try:
+        if user32.GetWindowTextW(ed, buf, 4096):
+            return buf.value
+    except Exception:
+        pass
+    return buf.value if ok else ""
 
 
 def baca_teks_kotak_dialog():
-    """v8.0 (Windows): baca isi kotak 'File name' dialog Buka file
-    via WM_GETTEXT (SendMessageTimeoutW - aman lintas proses; bida
-    GetWindowTextW v7.9 sering kosong utk Edit milik proses lain).
-    Kembalikan teks mentah ('' bila tidak ada dialog / bukan
-    Windows / gagal - selalu aman dipanggil)."""
+    """v8.2 (Windows): baca isi kotak 'File name' dialog Buka file.
+    Kandidat Edit dicoba BANYAK: Edit ID 1152/1148 (edt1/cmb13 -
+    kotak File name dialog Vista+), rantai ComboBoxEx32 -> ComboBox
+    -> Edit, lalu SEMUA Edit lain di dialog. Tiap Edit dibaca
+    WM_GETTEXT (SendMessageTimeoutW, aman lintas proses) + fallback
+    GetWindowTextW; teks non-kosong pertama yang dipakai.
+    Kembalikan teks mentah ('' bila gagal - selalu aman dipanggil)."""
+    global _DIAG_KOTAK
     if os.name != "nt":
         return ""
     try:
@@ -2940,10 +3011,24 @@ def baca_teks_kotak_dialog():
         user32.FindWindowExW.restype = ctypes.c_void_p
         d = temukan_dialog_buka_file()
         if not d:
+            _DIAG_KOTAK = "tanpa-dialog"
             return ""
         kbuf = ctypes.create_unicode_buffer(256)
-        ed = None
-        # dialog modern: ComboBoxEx32 -> ComboBox -> Edit
+        kandidat_ed = []
+        lain = []
+        # 1) semua Edit langsung di dialog - yang ID kotak nama
+        #    (1152 = edt1, 1148 = cmb13) didahulukan
+        e = user32.FindWindowExW(d, None, "Edit", None)
+        while e:
+            try:
+                if user32.GetDlgCtrlID(e) in (1148, 1152):
+                    kandidat_ed.append(e)
+                else:
+                    lain.append(e)
+            except Exception:
+                pass
+            e = user32.FindWindowExW(d, e, "Edit", None)
+        # 2) rantai combo modern: ComboBoxEx32 -> ComboBox -> Edit
         cbx = user32.FindWindowExW(d, None, "ComboBoxEx32", None)
         cb = cbx or user32.FindWindowExW(d, None, "ComboBox", None)
         if cb:
@@ -2952,32 +3037,34 @@ def baca_teks_kotak_dialog():
                 ed = user32.FindWindowExW(cb, None, "Edit", None)
             else:
                 cb2 = user32.FindWindowExW(cb, None, "ComboBox", None)
-                if cb2:
-                    ed = user32.FindWindowExW(cb2, None, "Edit", None)
-        if not ed:
-            # dialog lama: Edit langsung dgn ID kotak nama (1148/1152)
-            e = user32.FindWindowExW(d, None, "Edit", None)
-            while e:
-                if user32.GetDlgCtrlID(e) in (1148, 1152):
-                    ed = e
-                    break
-                e = user32.FindWindowExW(d, e, "Edit", None)
-        if not ed:
-            return ""
-        buf = ctypes.create_unicode_buffer(4096)
-        n = ctypes.c_size_t(0)
-        ok = user32.SendMessageTimeoutW(
-            ed, 0x000D, 4096, ctypes.cast(buf, ctypes.c_void_p),
-            0x0002, 1000, ctypes.byref(n))  # WM_GETTEXT|SMTO_ABORTIFHUNG
-        return buf.value if ok else ""
-    except Exception:
+                ed = user32.FindWindowExW(cb2, None, "Edit", None) \
+                    if cb2 else None
+            if ed:
+                kandidat_ed.append(ed)
+            if cbx:
+                ed2 = user32.FindWindowExW(cbx, None, "ComboBox", None)
+                ed3 = user32.FindWindowExW(ed2, None, "Edit", None) \
+                    if ed2 else None
+                if ed3:
+                    kandidat_ed.append(ed3)
+        kandidat_ed.extend(lain)
+        teks = ""
+        for ed in kandidat_ed:
+            t = _baca_teks_edit(user32, ed)
+            if t.strip():
+                teks = t
+                break
+        _DIAG_KOTAK = (teks.strip()[:50] or "kosong")
+        return teks
+    except Exception as e:
+        _DIAG_KOTAK = "error:" + str(e)[:40]
         return ""
 
 
 def kunci_warna_terselek(r, g, b):
     """v8.0: True bila warna mirip highlight biru seleksi Windows
     (Win10/11: 0,120,215 dan aksen serupa; hover abu & putih tidak
-    lolos)."""
+    lolos). Masih dipakai selftest - deteksi v8.2 kini ADAPTIF."""
     try:
         r, g, b = int(r), int(g), int(b)
     except Exception:
@@ -2985,27 +3072,61 @@ def kunci_warna_terselek(r, g, b):
     return b > 120 and b >= r + 30 and b >= g + 15 and r < 170
 
 
-def _band_terselek(px, w, h):
-    """v8.0: cari pita baris terselek (latar biru) pada gambar
-    daftar file dialog.
+def _jarak_warna(a, b):
+    """v8.2: jarak euclidean dua warna RGB."""
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 +
+            (a[2] - b[2]) ** 2) ** 0.5
 
-    px = objek piksel PIL (im.load()), w/h = ukuran gambar.
-    Kembalikan daftar (y0, y1) dari atas ke bawah; baris = pita
-    berurutan tinggi >= 10 px yang >= 25% sampelnya warna seleksi.
-    Murni PIL (tanpa OCR) - bisa diuji lintas platform."""
+
+def _latar_dominan(px, w, h):
+    """v8.2: warna latar dominan gambar (warna yang paling banyak)."""
+    hitung = {}
+    for y in range(0, h, 2):
+        for x in range(0, w, 4):
+            try:
+                c = px[x, y][:3]
+            except Exception:
+                continue
+            hitung[c] = hitung.get(c, 0) + 1
+    if not hitung:
+        return (255, 255, 255)
+    return max(hitung.items(), key=lambda kv: kv[1])[0]
+
+
+def _band_terselek(px, w, h):
+    """v8.2 ADAPTIF (bebas tema): cari pita baris terselek pada
+    gambar daftar file dialog. Baris dianggap terselek bila ada
+    RUN piksel warna-beda-dari-latar sepanjang >= 60 px (pita solid
+    highlight) - otomatis mengenali highlight BIRU Win10, biru muda
+    Win11, ABU dark mode, dsb. Teks nama (huruf terpisah-pisah,
+    run pendek), ikon (16 px) & hover tidak lolos.
+    Kembalikan daftar (y0, y1) dari atas ke bawah; pita berurutan
+    tinggi >= 10 px. Murni PIL (tanpa OCR) - bisa diuji lintas
+    platform."""
+    latar = _latar_dominan(px, w, h)
     band = []
     y0 = None
     for y in range(h):
-        cocok = 0
+        run = 0
+        run_maks = 0
+        beda_total = 0
         total = 0
-        for x in range(0, w, 4):
+        for x in range(0, w, 2):
             total += 1
             try:
-                if kunci_warna_terselek(*px[x, y][:3]):
-                    cocok += 1
+                beda = _jarak_warna(px[x, y][:3], latar) >= 40
             except Exception:
-                pass
-        aktif = total > 0 and cocok * 4 >= total   # >= 25%
+                beda = False
+            if beda:
+                run += 1
+                beda_total += 1
+                if run > run_maks:
+                    run_maks = run
+            else:
+                run = 0
+        # run >= 30 (langkah 2 px = 60 px) dan >= 5% sampel beda
+        aktif = run_maks >= 30 and total > 0 and \
+            beda_total * 20 >= total
         if aktif and y0 is None:
             y0 = y
         elif not aktif and y0 is not None:
@@ -3017,18 +3138,94 @@ def _band_terselek(px, w, h):
     return band
 
 
+def _sel_terselek(px, w, h):
+    """v8.2: sel terselek dari pita - potongan kolom (x0, y0, x1,
+    y1) yang >= 60% tinggi pita-nya berwarna highlight SOLID (bukan
+    teks). Penting utk dialog tampilan List multi-kolom: tiap kolom
+    jadi satu sel. Urutan hasil = maju kolom (x dulu, lalu y) -
+    sama dgn urutan SHIFT+panah bawah Windows (kolom 1 turun semua,
+    lalu kolom 2)."""
+    latar = _latar_dominan(px, w, h)
+    sel = []
+    for (y0, y1) in _band_terselek(px, w, h):
+        tinggi = y1 - y0 + 1
+        # warna highlight dominan di pita ini (bukan latar)
+        hit = {}
+        for yy in range(y0, y1 + 1):
+            for x in range(0, w, 2):
+                try:
+                    c = px[x, yy][:3]
+                except Exception:
+                    continue
+                if _jarak_warna(c, latar) >= 40:
+                    hit[c] = hit.get(c, 0) + 1
+        if not hit:
+            continue
+        hlt = max(hit.items(), key=lambda kv: kv[1])[0]
+        kolom = [False] * w
+        for x in range(w):
+            cocok = 0
+            for yy in range(y0, y1 + 1):
+                try:
+                    if _jarak_warna(px[x, yy][:3], hlt) < 40:
+                        cocok += 1
+                except Exception:
+                    pass
+            kolom[x] = cocok * 5 >= tinggi * 3   # >= 60%
+        batas = []
+        x0 = None
+        kosong = 0
+        for x in range(w):
+            if kolom[x]:
+                if x0 is None:
+                    x0 = x
+                kosong = 0
+            elif x0 is not None:
+                kosong += 1
+                if kosong > 2:
+                    if (x - kosong) - x0 + 1 >= 60:
+                        batas.append((x0, x - kosong))
+                    x0 = None
+                    kosong = 0
+        if x0 is not None and w - x0 >= 60:
+            batas.append((x0, w - 1))
+        for (a, b) in batas:
+            sel.append((a, y0, b, y1))
+    sel.sort(key=lambda s: (s[0], s[1]))
+    return sel
+
+
 def pilih_nama_dari_teks_ocr(teks):
     """v8.0: ambil token yang paling mungkin nama file dari hasil
     OCR satu baris (token terakhir yang memuat titik/ekstensi -
     mis. baris Details: 'daftar video ku (1).mp4 12/21/2026 8:00
     PM' -> '(1).mp4'... penuh dengan bagian depannya bila OCR
-    menggabung; hanya token ekstensi yang dipastikan)."""
+    menggab; hanya token ekstensi yang dipastikan)."""
     token = re.split(r"\s+", str(teks or "").strip())
     for t in reversed(token):
         t = t.strip(".,;:|\"'")
         if "." in t and len(t) >= 4:
             return t
     return ""
+
+
+def bersihkan_nama_ocr(teks):
+    """v8.2: bersihkan hasil OCR satu SEL nama file.
+    - bila ada token dgn titik/ekstensi -> dipilih (cara v8.0)
+    - bila TIDAK (ekstensi disembunyikan - mis. 'testes (1) 12/21/
+      2026 8:00 PM'): token bertipe tanggal/jam (ada '/' atau ':')
+      dan sesudahnya dibuang -> 'testes (1)'"""
+    pilih = pilih_nama_dari_teks_ocr(teks)
+    if pilih:
+        return pilih
+    token = re.split(r"\s+", str(teks or "").strip())
+    batas = len(token)
+    for i, t in enumerate(token):
+        if "/" in t or ":" in t:
+            batas = i
+            break
+    nama = " ".join(token[:batas]).strip(".,;:|\"'")
+    return nama if len(nama) >= 3 else ""
 
 
 def ocr_pil_gambar(img):
@@ -3065,9 +3262,12 @@ def ocr_pil_gambar(img):
 
 
 def tangkap_baris_terselek(im):
-    """v8.0: dari screenshot daftar file dialog, ambil nama-nama
-    baris terselek (highlight biru) dari atas ke bawah via OCR.
-    Kembalikan daftar nama ([] bila tidak ada baris/teks)."""
+    """v8.2: dari screenshot daftar file dialog, ambil nama SEL
+    terselek (highlight APAPUN - biru/abu/dark mode, per kolom,
+    cocok dgn tampilan List multi-kolom) urut maju kolom (x dulu,
+    lalu y - sama dgn urutan SHIFT+panah bawah) via OCR.
+    Kembalikan daftar nama ([] bila tidak ada sel/teks)."""
+    global _DIAG_PITA
     try:
         im = im.convert("RGB")
     except Exception:
@@ -3080,20 +3280,26 @@ def tangkap_baris_terselek(im):
     except Exception:
         return []
     hasil = []
-    for (y0, y1) in _band_terselek(px, w, h):
-        pot = im.crop((0, max(0, y0 - 1), w, min(h, y1 + 2)))
+    for (x0, y0, x1, y1) in _sel_terselek(px, w, h):
+        pot = im.crop((max(0, x0 - 1), max(0, y0 - 1),
+                       min(w, x1 + 2), min(h, y1 + 2)))
         pw, ph = pot.size
+        if pw < 40 or ph < 8:
+            continue
         pot = pot.resize((min(pw * 2, 4000), min(ph * 2, 4000)))
-        nama = pilih_nama_dari_teks_ocr(ocr_pil_gambar(pot))
+        nama = bersihkan_nama_ocr(ocr_pil_gambar(pot))
         if nama:
             hasil.append(nama)
+    _DIAG_PITA = str(len(hasil))
     return hasil
 
 
 def ocr_baris_terselek_dialog():
     """v8.0 (Windows): screenshot area daftar file dialog 'Buka
-    file' (anak SHELLDLL_DefView) lalu OCR baris-baris terselek.
+    file' (anak SHELLDLL_DefView) lalu OCR sel-sel terselek.
     Kembalikan daftar nama ([] bila gagal - selalu aman)."""
+    global _DIAG_MESIN
+    _DIAG_MESIN = ocr_engine_aktif() or "tidak-ada"
     if os.name != "nt":
         return []
     try:
@@ -8447,15 +8653,16 @@ class CutMotionsTab(PerekamAksiMixin):
                             self._finish(
                                 "KLIK + OCR gagal membaca nama video "
                                 "terselek dan kartu VIDEO & CAPTION "
-                                "kosong - alur dihentikan. Coba lagi "
-                                "dgn dialog tampilan List/Details, "
-                                "atau isi kartu lewat PILIH VIDEO.",
+                                "kosong - alur dihentikan. DIAGNOSA: "
+                                "{}. Coba lagi dgn dialog tampilan "
+                                "List/Details, atau isi kartu lewat "
+                                "PILIH VIDEO.".format(diag_klik_ocr()),
                                 warn=True)
                             return
                         self._set_status(
-                            "KLIK + OCR: nama video terselek tidak "
-                            "terbaca - caption memakai antrean kartu "
-                            "(cara lama).", C_ORANGE)
+                            "KLIK + OCR: nama tidak terbaca ({}) - "
+                            "caption memakai antrean kartu (cara "
+                            "lama).".format(diag_klik_ocr()), C_ORANGE)
                 self._jalankan_ekstra(snap, ekstra_setelah("pos_video"),
                                       jumlah, jeda_dialog, jeda_langkah)
                 self._sleep(max(0.0, jp.get("pos_video", jeda_langkah)))
@@ -13765,7 +13972,44 @@ def main():
                         == "(1).mp4"
                         and tangkap_baris_terselek(im_uji) == []
                         and ocr_baris_terselek_dialog() == []
-                        and baca_teks_kotak_dialog() == ""))
+                        and baca_teks_kotak_dialog() == ""
+                        and isinstance(diag_klik_ocr(), str)))
+            # v8.2: dark mode - pita ABU di latar gelap terdeteksi
+            im_gelap = Image.new("RGB", (240, 120), (43, 43, 43))
+            pxg = im_gelap.load()
+            for yy in range(15, 34):
+                for xx in range(8, 232):
+                    pxg[xx, yy] = (77, 77, 77)
+            for yy in range(60, 79):
+                for xx in range(8, 232):
+                    pxg[xx, yy] = (77, 77, 77)
+            band_gelap = _band_terselek(im_gelap.load(), 240, 120)
+            cek.append(("KLIKOCR_BAND_GELAP",
+                        len(band_gelap) == 2
+                        and band_gelap[0][0] < band_gelap[1][0]))
+            # v8.2: DUA sel satu pita (List dua kolom) -> urut x
+            im_sel = Image.new("RGB", (240, 60), (255, 255, 255))
+            pxs = im_sel.load()
+            for yy in range(15, 34):
+                for xx in range(10, 111):
+                    pxs[xx, yy] = (0, 120, 215)
+                for xx in range(130, 231):
+                    pxs[xx, yy] = (0, 120, 215)
+            sel_uji = _sel_terselek(im_sel.load(), 240, 60)
+            cek.append(("KLIKOCR_SEL",
+                        len(sel_uji) == 2
+                        and sel_uji[0][0] == 10
+                        and sel_uji[0][2] == 110
+                        and sel_uji[1][0] == 130))
+            # v8.2: nama TANPA ekstensi (Details, ekstensi disembunyi)
+            cek.append(("KLIKOCR_NAMA",
+                        bersihkan_nama_ocr(
+                            "testes (1) 12/21/2026 8:00 PM")
+                        == "testes (1)"
+                        and bersihkan_nama_ocr("testes (22)")
+                        == "testes (22)"
+                        and bersihkan_nama_ocr("ku (2).mp4")
+                        == "(2).mp4"))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
