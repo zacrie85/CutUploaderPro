@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.2  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -454,6 +454,26 @@
            Open/Buka bahasa apa pun tidak berpengaruh (pencarian
            hanya kelas jendela). Selftest: +KLIKOCR_BAND_GELAP /
            KLIKOCR_SEL / KLIKOCR_NAMA (total 59) - semua True.
+     - v8.3: PILIH+OCR VIDEO DIALOG di STUDIO MAKRO (permintaan
+           user: 'yang selalu aku pakai ya itu STUDIO MAKRO - bisa
+           ditambahkan saja ke STUDIO MAKRO?'). Tipe langkah baru
+           PILIHOCR (label 'PILIH+OCR VIDEO DIALOG', tombol toolbar
+           '+ PILIH+OCR' di baris 3): klik TITIK = video PERTAMA di
+           dialog pilih file -> SHIFT+panah bawah (jumlah-1)x
+           otomatis -> nama terselek DIBACA (kotak 'File name' via
+           WM_GETTEXT, fallback OCR sel v8.2 bebas tema) -> LANGSUNG
+           mengganti antrean yang sedang jalan (videos[:], objek
+           list yang SAMA dipakai langkah sesudahnya) DAN mengisi
+           daftar VIDEO TERPILIH kartu + UI segar
+           (_refresh_video_list) -> langkah ISI VIDEO & CAPTION
+           sesudahnya memakai nama sesuai URUTAN PILIHAN (ASAL NAMA
+           VIDEO = 'Daftar video (urutan)'). Bisa dipakai di alur
+           makro Studio ATAU sebagai langkah ekstra alur CutMotions
+           (v5.5 embedding) - fungsi baru studio_pilih_ocr_dialog +
+           tangkap_nama_dialog_terselek. Properti: JUMLAH VIDEO
+           DISELEK (0 = ikut kartu), JEDA SEBELUM SHIFT+PANAH.
+           Persist JSON via studio_bersihkan (jumlah_ocr). Selftest:
+           +STUDIO_PILIHOCR (total 60) - semua True.
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -571,7 +591,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.2"
+APP_VERSION = "8.3"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -1594,8 +1614,8 @@ PARAM_BAWAAN = {"teks": "", "klik": "1", "scroll": "0"}
 # sendiri satu per satu pada tabel kosong di tab STUDIO MAKRO.
 # ============================================================
 JENIS_STUDIO = ("KLIK", "JEDA", "GAMBAR", "KETIK", "TANGGAL_JAM",
-                "VIDEO_CAPTION", "TOMBOL", "SCROLL", "CATATAN",
-                "LOOP_MULAI", "LOOP_AKHIR")
+                "VIDEO_CAPTION", "PILIHOCR", "TOMBOL", "SCROLL",
+                "CATATAN", "LOOP_MULAI", "LOOP_AKHIR")
 
 LABEL_JENIS = {
     "KLIK": "KLIK TITIK",
@@ -1607,6 +1627,7 @@ LABEL_JENIS = {
     "TOMBOL": "TEKAN TOMBOL",
     "SCROLL": "SCROLL",
     "CATATAN": "CATATAN",
+    "PILIHOCR": "PILIH+OCR VIDEO DIALOG",
     "LOOP_MULAI": "ULANGI - MULAI",
     "LOOP_AKHIR": "ULANGI - AKHIR",
 }
@@ -1663,6 +1684,7 @@ LABEL_TB = {
     "TOMBOL": "+ TOMBOL",
     "SCROLL": "+ SCROLL",
     "CATATAN": "+ CATATAN",
+    "PILIHOCR": "+ PILIH+OCR",
 }
 
 TOMBOL_KB_OPSI = (
@@ -1739,6 +1761,8 @@ def studio_langkah_baru(jenis, uid, **isi):
         "jumlah_scroll": 3,
         # CATATAN
         "catatan": "",
+        # PILIHOCR (v8.3): jumlah video diselek (0 = ikut jumlah kartu)
+        "jumlah_ocr": 0,
         # TANGGAL_JAM (v5.2)
         "sumber": "Tab CutMotions",  # v6.2: Studio lewat _tambah tab Studio
         # VIDEO_CAPTION (v5.2)
@@ -1764,6 +1788,8 @@ def studio_langkah_baru(jenis, uid, **isi):
         l["teks"] = "2026-09-10 02:05:01"
     elif jenis == "VIDEO_CAPTION":
         l["ctrl_a"] = True
+    elif jenis == "PILIHOCR":
+        l["jeda_klik"] = 0.5   # dialog perlu waktu sebelum SHIFT+panah
     for k, v in isi.items():
         if k in l and v is not None:
             l[k] = v
@@ -1830,7 +1856,7 @@ def studio_bersihkan(daftar):
                 lo = 0.05 if k == "jeda_klik" else 0.0
                 l[k] = _angka(e.get(k), l[k], lo, 86400)
             elif k in ("klik", "jumlah_kb", "jumlah_scroll", "geser",
-                       "jumlah_loop"):
+                       "jumlah_loop", "jumlah_ocr"):
                 l[k] = int(_angka(e.get(k), l[k], 0, 100000))
             elif k == "tombol_mouse":
                 v = str(e.get(k) or "")
@@ -2100,6 +2126,10 @@ def studio_detail_teks(l):
         if geser:
             teks += " | geser +{} px/putaran".format(geser)
         return teks
+    if jenis == "PILIHOCR":
+        jml = int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))
+        return "{} | klik+Shift+panah+baca nama | jumlah: {}".format(
+            pos_t, jml if jml else "ikut kartu")
     if jenis == "JEDA":
         return "tunggu {:.1f} detik".format(
             _angka(l.get("detik"), 1.0, 0, 86400))
@@ -2408,6 +2438,10 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
         return None
     if jenis == "GAMBAR":
         return studio_gambar_cari(mesin, l)
+    if jenis == "PILIHOCR":
+        # v8.3: SEBELUM salinan videos dibuat di bawah, supaya
+        # penggantian antrean terasa di langkah-langkah sesudahnya
+        return studio_pilih_ocr_dialog(mesin, l, videos, jumlah)
     videos = list(videos or [])
     jumlah_total = int(jumlah) if jumlah else len(videos)
     if jenis == "KETIK":
@@ -3326,6 +3360,101 @@ def ocr_baris_terselek_dialog():
         return tangkap_baris_terselek(ImageGrab.grab(bbox=bbox))
     except Exception:
         return []
+
+
+def tangkap_nama_dialog_terselek():
+    """v8.3: baca nama-nama video terselek di dialog pilih file yang
+    sedang tampil. Kotak 'File name' dibaca dulu (WM_GETTEXT, paling
+    akurat), fallback OCR sel terselek (v8.2 - bebas tema).
+    Kembalikan (daftar_nama, cara) - aman di Linux:
+    ([], 'bukan-windows')."""
+    if os.name != "nt":
+        return [], "bukan-windows"
+    try:
+        teks = baca_teks_kotak_dialog()
+        nama = urai_nama_dialog(teks)
+        if nama:
+            return nama, "kotak-nama"
+        nama = ocr_baris_terselek_dialog()
+        if nama:
+            return nama, "ocr-sel"
+        return [], "gagal"
+    except Exception:
+        return [], "gagal"
+
+
+def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
+    """v8.3: langkah PILIH+OCR VIDEO DIALOG (permintaan user yang
+    selalu memakai STUDIO MAKRO): klik TITIK = video PERTAMA di
+    dialog pilih file, tahan SHIFT + panah bawah (jumlah-1)x, lalu
+    nama-nama terselek DIBACA (kotak 'File name' / OCR sel bebas
+    tema) dan LANGSUNG:
+      - mengganti antrean nama yang sedang jalan (videos[:] - objek
+        list yang SAMA dipakai langkah sesudahnya, termasuk ISI
+        VIDEO & CAPTION dan blok ULANGI ikut-video)
+      - mengisi daftar VIDEO TERPILIH kartu tab ini + UI segar
+    Kembalikan "stop" bila alur harus berhenti, selain itu None."""
+    titik = l.get("posisi")
+    if not titik:
+        mesin._set_status("PILIH+OCR: posisi klik belum diatur - "
+                          "langkah dilewati. Isi X,Y di PROPERTI "
+                          "langkah (tombol PILIH TITIK).", C_ORANGE)
+        return None
+    if mesin.stop_event.is_set():
+        return "stop"
+    studio_klik_titik(mesin, titik)
+    mesin._sleep(max(0.05, _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
+    jml = int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))
+    if jml < 1:
+        jml = int(jumlah or 0)
+    if jml < 1:
+        jml = len(videos or [])
+    n_shift = max(0, min(jml - 1, 999))
+    if n_shift:
+        mesin._set_status(
+            "PILIH+OCR: SHIFT+panah bawah {}x (memilih {} video)..."
+            .format(n_shift, n_shift + 1), C_BLUE)
+        try:
+            with mesin.kb.pressed(Key.shift):
+                for k in range(n_shift):
+                    if mesin.stop_event.is_set():
+                        return "stop"
+                    mesin.kb.press(Key.down)
+                    mesin.kb.release(Key.down)
+                    time.sleep(0.15)
+        except Exception as e:
+            mesin._set_status(
+                "PILIH+OCR: gagal menekan SHIFT+panah bawah: {}"
+                .format(e), C_ORANGE)
+    mesin._sleep(0.6)   # dialog menata seleksi + kotak nama terisi
+    nama_baru, cara = tangkap_nama_dialog_terselek()
+    if not nama_baru:
+        pesan = ("PILIH+OCR: nama video terselek tidak terbaca "
+                 "(DIAGNOSA: {}).".format(diag_klik_ocr()))
+        if not (videos or []):
+            pesan += (" Kartu juga kosong - langkah ISI VIDEO & "
+                      "CAPTION sesudahnya dilewati (tidak ada nama).")
+        mesin._set_status(pesan, C_ORANGE)
+        return None
+    if videos is not None:
+        try:
+            videos[:] = list(nama_baru)
+        except Exception:
+            pass
+    try:
+        mesin.video_terpilih = list(nama_baru)
+        if hasattr(mesin, "_refresh_video_list"):
+            mesin._refresh_video_list()
+        elif hasattr(mesin, "_update_count"):
+            mesin._update_count()
+        if hasattr(mesin, "root") and hasattr(mesin, "_update_preview"):
+            mesin.root.after(0, mesin._update_preview)
+    except Exception:
+        pass
+    mesin._set_status(
+        "PILIH+OCR: {} nama masuk daftar urutan (cara: {}) - caption "
+        "ikut urutan pilihan.".format(len(nama_baru), cara), C_GREEN)
+    return None
 
 
 def daftar_video(folder):
@@ -5543,6 +5672,31 @@ class CutMotionsTab(PerekamAksiMixin):
                              "nilai ini x nomor putaran.",
                      bg=C_BG, fg=C_MUTED, font=F_XS, wraplength=520,
                      justify="left").pack(side="left", padx=6)
+        elif jenis == "PILIHOCR":
+            self.pv["jumlah_ocr"] = tk.StringVar(value=str(
+                int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))))
+            self.pv["jeda_klik"] = tk.StringVar(value="{:.2f}".format(
+                _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
+            tk.Label(
+                self.prop_body,
+                text="PILIH+OCR VIDEO DIALOG (v8.3): TITIK X,Y di atas "
+                     "= video PERTAMA di dialog pilih file. Saat jalan: "
+                     "klik titik itu, SHIFT+panah bawah otomatis "
+                     "(memilih jumlah video), lalu nama yang terselek "
+                     "DIBACA (kotak 'File name' / OCR sel - bebas tema "
+                     "dark mode) dan MASUK DAFTAR VIDEO (URUTAN) kartu "
+                     "tab ini. Langkah ISI VIDEO & CAPTION sesudahnya "
+                     "memakai nama sesuai URUTAN PILIHAN (pakai ASAL "
+                     "NAMA VIDEO = 'Daftar video (urutan)'). Dialog "
+                     "sebaiknya tampilan List/Details.",
+                bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
+                wraplength=860, justify="left").pack(fill="x")
+            r = self._baris_prop("JUMLAH VIDEO DISELEK (0 = ikut kartu)")
+            self._ent_prop(r, self.pv["jumlah_ocr"], 6)
+            tk.Label(r, text="JEDA SEBELUM SHIFT+PANAH (detik):",
+                     bg=C_BG, fg=C_MUTED, font=F_XS).pack(
+                         side="left", padx=(12, 4))
+            self._ent_prop(r, self.pv["jeda_klik"], 6)
         elif jenis == "JEDA":
             self.pv["detik"] = tk.StringVar(value="{:.1f}".format(
                 _angka(l.get("detik"), 1.0, 0, 86400)))
@@ -5904,6 +6058,11 @@ class CutMotionsTab(PerekamAksiMixin):
                                     0.05, 60)
             l["geser"] = int(_angka(self.pv["geser"].get(), 0, 0,
                                     100000))
+        elif jenis == "PILIHOCR":
+            l["jumlah_ocr"] = int(_angka(self.pv["jumlah_ocr"].get(),
+                                         0, 0, 100000))
+            l["jeda_klik"] = _angka(self.pv["jeda_klik"].get(), 0.5,
+                                    0.05, 60)
         elif jenis == "JEDA":
             l["detik"] = _angka(self.pv["detik"].get(), 1.0, 0, 86400)
         elif jenis == "GAMBAR":
@@ -9497,6 +9656,10 @@ class StudioMakroTab(PerekamAksiMixin):
         for jenis in ("SCROLL", "CATATAN"):
             self._tb_btn(tb1_r3, LABEL_TB[jenis],
                          lambda j=jenis: self._tambah(j), font=F_XS)
+        # v8.3: PILIH+OCR VIDEO DIALOG - klik+Shift+OCR langsung di
+        # makro Studio (tanpa pindah ke ALUR CUTMOTIONS)
+        self._tb_btn(tb1_r3, LABEL_TB["PILIHOCR"],
+                     lambda: self._tambah("PILIHOCR"), font=F_XS)
         self._tb_btn(tb1_r3, "+ ULANGI - MULAI",
                      lambda: self._tambah("LOOP_MULAI"), font=F_XS)
         self._tb_btn(tb1_r3, "+ ULANGI - AKHIR",
@@ -9978,6 +10141,7 @@ class StudioMakroTab(PerekamAksiMixin):
                    "TANGGAL_JAM": "tketik", "VIDEO_CAPTION": "tketik",
                    "TOMBOL": "ttombol", "SCROLL": "tscroll",
                    "CATATAN": "tcatatan", "JEDA": "tjeda",
+                   "PILIHOCR": "tklik",
                    "LOOP_MULAI": "tloop", "LOOP_AKHIR": "tloop"}.get(
                        jenis, "tklik")
             if not aktif:
@@ -14010,6 +14174,37 @@ def main():
                         == "testes (22)"
                         and bersihkan_nama_ocr("ku (2).mp4")
                         == "(2).mp4"))
+            # v8.3: langkah PILIH+OCR VIDEO DIALOG di STUDIO MAKRO
+            class MesinUjiV83:
+                stop_event = threading.Event()
+
+                def _set_status(self, *_a, **_k):
+                    pass
+
+                def _sleep(self, *_a, **_k):
+                    pass
+            m_uji = MesinUjiV83()
+            antrean_uji = []
+            cek.append(("STUDIO_PILIHOCR",
+                        "PILIHOCR" in JENIS_STUDIO
+                        and LABEL_JENIS.get("PILIHOCR")
+                        == "PILIH+OCR VIDEO DIALOG"
+                        and LABEL_TB.get("PILIHOCR") == "+ PILIH+OCR"
+                        and studio_langkah_baru("PILIHOCR", 1)[
+                            "jumlah_ocr"] == 0
+                        and studio_langkah_baru("PILIHOCR", 1)[
+                            "jeda_klik"] == 0.5
+                        and studio_bersihkan([
+                            {"jenis": "PILIHOCR", "jumlah_ocr": 5,
+                             "posisi": [10, 20]}])[0]["jumlah_ocr"] == 5
+                        and studio_detail_teks(studio_langkah_baru(
+                            "PILIHOCR", 1)).startswith("belum diatur")
+                        and tangkap_nama_dialog_terselek()
+                        == ([], "bukan-windows")
+                        and studio_pilih_ocr_dialog(
+                            m_uji, {"jenis": "PILIHOCR"}, antrean_uji,
+                            5) is None
+                        and antrean_uji == []))
             for tag, ok in cek:
                 print(tag, bool(ok))
             print("TEMA_SEMUA_OK",
