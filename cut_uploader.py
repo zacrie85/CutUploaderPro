@@ -10758,6 +10758,31 @@ class StudioMakroTab(PerekamAksiMixin):
                              "putaran).",
                      bg=C_BG, fg=C_MUTED, font=F_XS, wraplength=520,
                      justify="left").pack(side="left", padx=6)
+        elif jenis == "PILIHOCR":
+            self.pv["jumlah_ocr"] = tk.StringVar(value=str(
+                int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))))
+            self.pv["jeda_klik"] = tk.StringVar(value="{:.2f}".format(
+                _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
+            tk.Label(
+                self.prop_body,
+                text="PILIH+OCR VIDEO DIALOG (v8.3): TITIK X,Y di atas "
+                     "= video PERTAMA di dialog pilih file. Saat jalan: "
+                     "klik titik itu, SHIFT+panah bawah otomatis "
+                     "(memilih jumlah video), lalu nama yang terselek "
+                     "DIBACA (kotak 'File name' / OCR sel - bebas tema "
+                     "dark mode) dan MASUK DAFTAR VIDEO (URUTAN) kartu "
+                     "tab ini. Langkah ISI VIDEO & CAPTION sesudahnya "
+                     "memakai nama sesuai URUTAN PILIHAN (pakai ASAL "
+                     "NAMA VIDEO = 'Daftar video (urutan)'). Dialog "
+                     "sebaiknya tampilan List/Details.",
+                bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
+                wraplength=860, justify="left").pack(fill="x")
+            r = self._baris_prop("JUMLAH VIDEO DISELEK (0 = ikut kartu)")
+            self._ent_prop(r, self.pv["jumlah_ocr"], 6)
+            tk.Label(r, text="JEDA SEBELUM SHIFT+PANAH (detik):",
+                     bg=C_BG, fg=C_MUTED, font=F_XS).pack(
+                         side="left", padx=(12, 4))
+            self._ent_prop(r, self.pv["jeda_klik"], 6)
         elif jenis == "JEDA":
             self.pv["detik"] = tk.StringVar(value="{:.1f}".format(
                 _angka(l.get("detik"), 1.0, 0, 86400)))
@@ -11152,6 +11177,11 @@ class StudioMakroTab(PerekamAksiMixin):
                                     0.05, 60)
             l["geser"] = int(_angka(self.pv["geser"].get(), 0, 0,
                                     100000))
+        elif jenis == "PILIHOCR":
+            l["jumlah_ocr"] = int(_angka(self.pv["jumlah_ocr"].get(),
+                                         0, 0, 100000))
+            l["jeda_klik"] = _angka(self.pv["jeda_klik"].get(), 0.5,
+                                    0.05, 60)
         elif jenis == "JEDA":
             l["detik"] = _angka(self.pv["detik"].get(), 1.0, 0, 86400)
         elif jenis == "GAMBAR":
