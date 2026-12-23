@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3.8 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.9 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -572,8 +572,18 @@ FITUR BARU V8.0 - KLIK + OCR:
       total); (B) ANTI PILIH ULANG - langkah PILIH+OCR dgn titik
       sama saat dialog masih terbuka DILEWATI (penanda di-reset
       tiap run baru; titik beda/dialog baru tetap dibaca).
+  (k) V8.3.9: DUA PERBAIKAN: (1) caption video pertama kosong
+      ('EP | EPISODE - > DATA...') - penanda anti-pilih-ulang
+      basi kini juga di-reset di runner CutMotions, dihapus
+      otomatis bila tidak ada dialog terbuka, dan saat langkah
+      dilewati daftar video diisi ulang dari ingatan nama
+      terakhir + caption punya sumber terakhir (video_terpilih).
+      (2) jeda setelah seleksi - kolom JEDA besar (sisa era OCR
+      lambat) kini dibatasi: klik <=1 detik, tekanan panah
+      <=0.5 detik, fallback <=0.6 detik (kolom JEDA tetap dipakai
+      langkah lain).
 
-  Uji: python cut_uploader.py --selftest-tema  (68 cek).
+  Uji: python cut_uploader.py --selftest-tema  (70 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

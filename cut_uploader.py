@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.8  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.9  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -589,6 +589,25 @@
            beda/dialog baru tetap dibaca). Selftest PILIHOCR_SEKALI
            diperbarui: pas/kurang/kosong (total tema kini 68,
            nomor cek sama).
+     - v8.3.9: DUA PERBAIKAN (laporan user v8.3.8): (1) CAPTION
+           VIDEO PERTAMA KOSONG ('EP | EPISODE - > DATA JLM...') -
+           akar: penanda anti-pilih-ulang hanya di-reset di runner
+           Studio, TIDAK di runner CutMotions -> penanda basi run
+           sebelumnya melewati PILIH+OCR -> box kosong ->
+           {angka}/{nama} kosong. Perbaikan: reset juga di runner
+           CutMotions (_start kedua); saat skip, daftar video
+           diisi ulang dari ingatan nama terakhir
+           (mesin.pilih_ocr_nama_terakhir); penanda basi otomatis
+           dihapus bila tidak ada dialog terbuka (self-heal);
+           caption: sumber terakhir = mesin.video_terpilih.
+           (2) JEDA 54 DETIK SETELAH SELEKSI - kolom JEDA besar
+           (sisa era OCR lambat, mis. 15 detik) masih dipakai
+           penuh: jeda klik + (jml-1) tekanan x jeda*0.3 ->
+           kini DIBATASI: klik <=1 detik, tekanan <=0.5 detik,
+           fallback per-langkah <=0.6 detik (kolom JEDA tetap
+           dipakai utk langkah lain). Selftest +2:
+           PILIHOCR_JEDA (jeda 60 dtk tidak memperlambat; uji waktu
+           <4 dtk) + CAPTION_VT (total tema kini 70).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -706,7 +725,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.8"
+APP_VERSION = "8.3.9"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2661,6 +2680,19 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
                     # v8.3.5: antrean kartu juga ambil nama berikutnya
                     nm, _reset_p = pilih_nama_video_berikutnya(
                         mesin, antre)
+            if not nm:
+                # v8.3.9: sumber TERAKHIR - ingatan video_terpilih
+                # (nama yang pernah dibaca PILIH+OCR) supaya
+                # {angka}/{nama} tidak kosong di caption pertama
+                # (laporan user v8.3.8: 'EP | EPISODE - > DATA...').
+                vt = list(getattr(mesin, "video_terpilih", None) or [])
+                if vt:
+                    nm, _reset_p = pilih_nama_video_berikutnya(mesin, vt)
+                    if nm:
+                        mesin._set_status(
+                            "Nama video dari ingatan PILIH+OCR "
+                            "terakhir ({}) - box & kartu kosong."
+                            .format(nm), C_ORANGE)
             if nm and not nama_layar:
                 # v8.3.2 (permintaan user): nama terpakai LANGSUNG
                 # DIHAPUS dari box/antrean kartu.
@@ -3756,7 +3788,7 @@ def tumbuh_dan_baca_blok(mesin, jml, jeda_baca):
             with mesin.kb.pressed(Key.shift):
                 mesin.kb.press(Key.down)
                 mesin.kb.release(Key.down)
-            time.sleep(max(0.12, jeda_baca * 0.3))
+            time.sleep(max(0.12, min(jeda_baca * 0.3, 0.5)))
     except Exception:
         return None
     time.sleep(0.35)
@@ -3817,6 +3849,19 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
             and tuple(sudah_t) == tuple(titik or ()):
         try:
             if temukan_dialog_buka_file():
+                # v8.3.9: saat DILEWATI, isi ulang daftar video dari
+                # ingatan nama terakhir supaya langkah ISI VIDEO &
+                # CAPTION TETAP punya nama ({angka}/{nama} tidak
+                # kosong di video pertama - laporan user v8.3.8).
+                nama_ingat = list(
+                    getattr(mesin, "pilih_ocr_nama_terakhir", None)
+                    or [])
+                if nama_ingat and videos is not None and not (
+                        videos or []):
+                    try:
+                        videos[:] = list(nama_ingat)
+                    except Exception:
+                        pass
                 mesin._set_status("PILIH+OCR: dilewati - titik sama & "
                                   "dialog masih terbuka & nama sudah "
                                   "dibaca langkah PILIH+OCR sebelumnya "
@@ -3825,8 +3870,22 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
                 return None
         except Exception:
             pass
+    else:
+        # v8.3.9: penanda basi / titik beda & TIDAK ada dialog
+        # terbuka -> hapus penanda supaya tidak melewati PILIH+OCR
+        # pada sesi dialog yang benar-benar baru (self-heal).
+        try:
+            if os.name == "nt" and not temukan_dialog_buka_file():
+                mesin.pilih_ocr_titik_terakhir = None
+        except Exception:
+            pass
     studio_klik_titik(mesin, titik)
-    mesin._sleep(max(0.05, _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
+    # v8.3.9: jeda klik DIBATASI 1 detik - kolom JEDA besar (sisa era
+    # OCR lambat, mis. 15 detik) membuat langkah diam lama SETELAH
+    # klik (laporan user: 54 detik sampai proses berikutnya); dialog
+    # cuma butuh <=1 detik untuk siap.
+    mesin._sleep(max(0.05, min(_angka(l.get("jeda_klik"), 0.5, 0.05,
+                               60), 1.0)))
     jml = int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))
     if jml < 1:
         jml = int(jumlah or 0)
@@ -3907,7 +3966,7 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
                     mesin.kb.release(Key.down)
             except Exception as e:
                 diag.append("SHIFT+panah gagal: {}".format(e))
-            time.sleep(max(0.15, jeda_baca * 0.45))
+            time.sleep(max(0.15, min(jeda_baca * 0.45, 0.6)))
             blok = []
             for coba in range(2):
                 try:
@@ -3972,6 +4031,7 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
         pass
     try:
         mesin.pilih_ocr_titik_terakhir = tuple(titik or ())
+        mesin.pilih_ocr_nama_terakhir = list(nama_baru)
     except Exception:
         pass
     mesin._set_status(
@@ -6214,7 +6274,9 @@ class CutMotionsTab(PerekamAksiMixin):
                      "URUTAN KLIK; jumlah tidak pas -> dipakai "
                      "apa adanya (tidak memilih ulang); langkah "
                      "PILIH+OCR dgn titik sama saat dialog masih "
-                     "terbuka dilewati (anti pilih ulang). "
+                     "terbuka dilewati (anti pilih ulang); jeda "
+                     "klik & antar tekanan dibatasi otomatis "
+                     "(<=1/0.5 detik) walau kolom JEDA besar. "
                      "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
                      "maju urut per putaran dan NAMA YANG SUDAH "
                      "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
@@ -8380,6 +8442,11 @@ class CutMotionsTab(PerekamAksiMixin):
                     "Tunggu sampai selesai atau tekan F7 dulu.")
                 return
         snap = self._snapshot()
+        # v8.3.9: reset penanda anti-pilih-ulang di runner CUTMOTIONS
+        # juga (dulu hanya runner Studio - penanda basi run sebelumnya
+        # bisa melewati PILIH+OCR & membuat caption video pertama
+        # kosong - laporan user v8.3.8).
+        self.pilih_ocr_titik_terakhir = None
         # v7.3: pasang URUTAN CAPTION utk mesin (dari snapshot tab ini)
         set_urutan_caption(bool(snap.get("caption_video_dulu")))
         # v5.9: validasi PER KOLOM - pesan error menunjuk kolom yang
@@ -11299,7 +11366,9 @@ class StudioMakroTab(PerekamAksiMixin):
                      "URUTAN KLIK; jumlah tidak pas -> dipakai "
                      "apa adanya (tidak memilih ulang); langkah "
                      "PILIH+OCR dgn titik sama saat dialog masih "
-                     "terbuka dilewati (anti pilih ulang). "
+                     "terbuka dilewati (anti pilih ulang); jeda "
+                     "klik & antar tekanan dibatasi otomatis "
+                     "(<=1/0.5 detik) walau kolom JEDA besar. "
                      "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
                      "maju urut per putaran dan NAMA YANG SUDAH "
                      "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
@@ -14894,6 +14963,21 @@ def main():
                         and hitung_sk[0] == 7
                         and tumbuh_dan_baca_blok(m_sk, 1, 0.5) is None
                         and hitung_sk[0] == 7))
+            # v8.3.9: kolom JEDA besar (60) TIDAK memperlambat -
+            # tekanan dibatasi 0.5 dtk (dulu 60*0.3=18 dtk/tekanan!)
+            isi_stub[:] = ["b (1)", "b (2)", "b (3)"]
+            _t0 = time.time()
+            tumbuh_dan_baca_blok(m_sk, 3, 60.0)
+            _dur_sk = time.time() - _t0
+            cek.append(("PILIHOCR_JEDA", _dur_sk < 4.0 and _dur_sk > 0.5))
+            # v8.3.9: caption sumber terakhir - video_terpilih
+            class MesinVT:
+                pass
+            m_vt = MesinVT()
+            m_vt.video_terpilih = ["coba (7)"]
+            n_vt, _ = pilih_nama_video_berikutnya(
+                m_vt, list(m_vt.video_terpilih))
+            cek.append(("CAPTION_VT", n_vt == "coba (7)"))
             cek.append(("STUDIO_PILIHOCR",
                         "PILIHOCR" in JENIS_STUDIO
                         and LABEL_JENIS.get("PILIHOCR")
