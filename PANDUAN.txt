@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3.2 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.3 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -533,8 +533,14 @@ FITUR BARU V8.0 - KLIK + OCR:
       user) - box mengecil tiap video terunggah.
   (d) Tip: taruh langkah klik+ocr SEKALI di awal alur (di luar
       ULANGI SEMUA) - daftar terisi sekali, caption berurutan.
+  (e) V8.3.3: di beberapa dialog Ctrl+C/clipboard tidak menghasilkan
+      teks (laporan user: daftar kosong total, caption jadi
+      'EP | Episode' tanpa angka/nama). Per item kini TIGA cara
+      berlapis: clipboard Ctrl+C -> kotak 'File name' -> OCR baris
+      terselek. Status bar menampilkan cara yang berhasil
+      (clipboard/kotak-nama/ocr-sel).
 
-  Uji: python cut_uploader.py --selftest-tema  (63 cek).
+  Uji: python cut_uploader.py --selftest-tema  (64 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

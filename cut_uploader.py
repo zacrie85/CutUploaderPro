@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.2  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.3  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -500,6 +500,18 @@
            (d) panel properti + detail tabel + PANDUAN disesuaikan;
            (e) selftest +3: PILIHOCR_CLIPBOARD, PILIHOCR_IDX_PUTARAN,
                PILIHOCR_LEPAS_NAMA (total tema kini 63).
+     - v8.3.3: PERBAIKAN (laporan user v8.3.2: 'malah tidak ada
+           sama sekali nama video dan angka videonya... video &
+           caption videonya malah kosong') - di dialog user
+           Ctrl+C/clipboard TIDAK menghasilkan teks, metode v8.3.2
+           (clipboard saja) kosong total. Per item kini 3 cara
+           berlapis (baca_satu_nama_terselek): clipboard Ctrl+C ->
+           kotak 'File name' (WM_GETTEXT) -> OCR baris terselek
+           (cara yang terbukti jalan di dialog user). Urutan tetap
+           = urutan klik (navigasi panah bawah per item, semua cara
+           membaca seleksi SAAT INI). Status memuat cara yang
+           berhasil; pesan gagal memuat jumlah percobaan.
+           Selftest +1: PILIHOCR_FALLBACK (total tema kini 64).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -617,7 +629,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.2"
+APP_VERSION = "8.3.3"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3514,11 +3526,52 @@ def idx_langkah_studio(loop_stack, putaran):
     return max(0, int(putaran or 1) - 1)
 
 
+def baca_satu_nama_terselek(mesin):
+    """v8.3.3: baca nama video yang TERSELEK SAAT INI di dialog
+    pilih file (seleksi satu item) dengan TIGA cara berurutan -
+    siapa pun yang berhasil dipakai (laporan user v8.3.2: di
+    dialog-nya Ctrl+C/clipboard tidak menghasilkan apa pun sehingga
+    daftar kosong total):
+      1. Ctrl+C -> clipboard Windows (nama ASLI + ekstensi)
+      2. kotak 'File name' dialog (WM_GETTEXT, nama + ekstensi)
+      3. OCR baris terselek (v8.2 - bebas tema, tanpa ekstensi;
+         cara yang terbukti jalan di dialog user)
+    Semua cara membaca seleksi SAAT INI (tidak tergantung posisi
+    baris di layar), jadi urutan hasil = urutan navigasi panah.
+    Kembalikan (daftar_nama, cara)."""
+    kosongkan_clipboard()
+    time.sleep(0.10)
+    try:
+        with mesin.kb.pressed(Key.ctrl):
+            mesin.kb.press("c")
+            mesin.kb.release("c")
+    except Exception:
+        pass
+    time.sleep(0.30)
+    pot = urai_nama_dialog(baca_clipboard_teks() or "")
+    if pot:
+        return pot, "clipboard"
+    try:
+        pot = urai_nama_dialog(baca_teks_kotak_dialog() or "")
+    except Exception:
+        pot = []
+    if pot:
+        return pot, "kotak-nama"
+    try:
+        pot = ocr_baris_terselek_dialog() or []
+    except Exception:
+        pot = []
+    if pot:
+        return pot, "ocr-sel"
+    return [], "gagal"
+
+
 def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     """v8.3.2: langkah PILIH+OCR VIDEO DIALOG - klik TITIK = video
-    PERTAMA di dialog pilih file, lalu nama dibaca SATU-SATU lewat
-    Ctrl+C (clipboard Windows - nama ASLI, tanpa OCR) + panah bawah
-    antar nama: urutan hasil PASTI = urutan klik (atas -> bawah).
+    PERTAMA di dialog pilih file, lalu nama dibaca SATU-SATU
+    (3 cara per item: clipboard Ctrl+C / kotak 'File name' / OCR
+    baris terselek - v8.3.3) + panah bawah antar nama: urutan hasil
+    PASTI = urutan klik (atas -> bawah).
     (v8.3 lama: SHIFT+panah blok + baca kotak/OCR -> nama kembar &
     urutan acak - laporan user.) Nama LANGSUNG:
       - mengganti antrean nama yang sedang jalan (videos[:] - objek
@@ -3548,6 +3601,7 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     # ASLI dari clipboard (bukan OCR), tidak terpengaruh tema.
     nama_baru = []
     diag = []
+    cara_pakai = set()
     jeda_baca = max(0.05, _angka(l.get("jeda_klik"), 0.5, 0.05, 60))
     for k in range(jml):
         if mesin.stop_event.is_set():
@@ -3555,26 +3609,13 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
         mesin._set_status(
             "PILIH+OCR: menyalin nama {}/{} lewat Ctrl+C..."
             .format(k + 1, jml), C_BLUE)
-        kosongkan_clipboard()
-        time.sleep(0.12)
-        try:
-            with mesin.kb.pressed(Key.ctrl):
-                mesin.kb.press("c")
-                mesin.kb.release("c")
-        except Exception as e:
-            diag.append("Ctrl+C gagal: {}".format(e))
-        time.sleep(max(0.2, jeda_baca))
-        teks = baca_clipboard_teks()
-        potongan = urai_nama_dialog(teks or "")
+        potongan, cara_k = baca_satu_nama_terselek(mesin)
         if potongan:
             nama_baru.extend(potongan[:8])
+            cara_pakai.add(cara_k)
         else:
-            diag.append("nama {}/{} tidak terbaca".format(k + 1, jml))
-            if not teks:
-                diag.append("clipboard kosong - Ctrl+C tidak "
-                            "menghasilkan teks (dialog tidak standar "
-                            "atau fokus bukan di daftar file)")
-                break
+            diag.append("nama {}/{} tidak terbaca ({})".format(
+                k + 1, jml, cara_k))
         if k < jml - 1:
             try:
                 mesin.kb.press(Key.down)
@@ -3584,8 +3625,10 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
             time.sleep(max(0.1, jeda_baca * 0.6))
     nama_baru = list(dict.fromkeys(nama_baru))   # buang nama kembar
     if not nama_baru:
-        pesan = ("PILIH+OCR: nama video tidak terbaca (DIAGNOSA: "
-                 "{}). Nama lama tetap dipakai.".format(
+        pesan = ("PILIH+OCR: nama video tidak terbaca setelah {} "
+                 "percobaan x 3 cara (clipboard/kotak/OCR) "
+                 "(DIAGNOSA: {}). Nama lama tetap dipakai.".format(
+                     jml,
                      "; ".join(diag) if diag else "tidak ada data"))
         if not (videos or []):
             pesan += (" Kartu juga kosong - langkah ISI VIDEO & "
@@ -3608,9 +3651,11 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     except Exception:
         pass
     mesin._set_status(
-        "PILIH+OCR: {} nama masuk daftar urutan (urut klik) - "
-        "caption maju per putaran; nama terpakai otomatis dilepas "
-        "dari box.".format(len(nama_baru)), C_GREEN)
+        "PILIH+OCR: {} nama masuk daftar urutan (urut klik, cara: "
+        "{}) - caption maju per putaran; nama terpakai otomatis "
+        "dilepas dari box.".format(
+            len(nama_baru),
+            ", ".join(sorted(cara_pakai)) or "tidak ada"), C_GREEN)
     return None
 
 
@@ -14406,6 +14451,24 @@ def main():
                         m_lepas.video_terpilih
                         == ["testes.mp4", "testes (2).mp4"]
                         and m_lepas.segar == 1))
+            # v8.3.3: per item 3 cara - clipboard kosong ->
+            # kotak nama -> OCR baris terselek
+            globals()["baca_teks_kotak_dialog"] = lambda: ""
+            globals()["ocr_baris_terselek_dialog"] = (
+                lambda: ["fallback.mp4"])
+            class MesinBaca:
+                pass            # helper hanya butuh .kb (try/except)
+
+            m_fb = MesinBaca()
+            nama_fb, cara_fb = baca_satu_nama_terselek(m_fb)
+            globals()["ocr_baris_terselek_dialog"] = lambda: []
+            m_fb2 = MesinBaca()
+            nama_fb2, cara_fb2 = baca_satu_nama_terselek(m_fb2)
+            cek.append(("PILIHOCR_FALLBACK",
+                        nama_fb == ["fallback.mp4"]
+                        and cara_fb == "ocr-sel"
+                        and nama_fb2 == []
+                        and cara_fb2 == "gagal"))
             cek.append(("STUDIO_PILIHOCR",
                         "PILIHOCR" in JENIS_STUDIO
                         and LABEL_JENIS.get("PILIHOCR")
