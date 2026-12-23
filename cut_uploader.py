@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.3  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.4  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -512,6 +512,18 @@
            membaca seleksi SAAT INI). Status memuat cara yang
            berhasil; pesan gagal memuat jumlah percobaan.
            Selftest +1: PILIHOCR_FALLBACK (total tema kini 64).
+     - v8.3.4: PERBAIKAN (laporan user v8.3.3: 'video yang terselek
+           hanya video pertama saja... video yang lain tidak
+           terambil') - panah bawah POLOS tidak memindahkan seleksi
+           di dialog user. Kembali ke mekanisme TERBUKTI v8.3.1:
+           seleksi ditumbuhkan lewat SHIFT+panah bawah SATU PER
+           SATU dan blok terselek dibaca OCR; nama baru = satu-
+           satunya nama blok yang belum terlihat (helper
+           kunci_nama - pembanding bebas ekstensi: clipboard/kotak
+           memberi ekstensi, OCR tidak - dan nama_baru_dari_blok).
+           Urutan tetap = urutan klik; item 1 tetap 3 cara
+           (clipboard/kotak/OCR). Selftest +1: PILIHOCR_TUMBUH
+           (total tema kini 65).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -629,7 +641,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.3"
+APP_VERSION = "8.3.4"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2166,7 +2178,7 @@ def studio_detail_teks(l):
         return teks
     if jenis == "PILIHOCR":
         jml = int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))
-        return ("{} | klik+salin nama+panah turun | jumlah: {}"
+        return ("{} | klik+baca blok bertumbuh | jumlah: {}"
                 .format(pos_t, jml if jml else "ikut kartu"))
     if jenis == "JEDA":
         return "tunggu {:.1f} detik".format(
@@ -3526,6 +3538,24 @@ def idx_langkah_studio(loop_stack, putaran):
     return max(0, int(putaran or 1) - 1)
 
 
+def kunci_nama(n):
+    """v8.3.4: kunci pembanding nama video: basename TANPA ekstensi,
+    huruf kecil, tanpa spasi tepi - supaya nama dari clipboard
+    ('...\\testes (1).mp4'), kotak nama ('testes (1).mp4') dan OCR
+    ('testes (1)') dianggap video yang sama."""
+    return os.path.splitext(os.path.basename(str(n)))[0].strip().lower()
+
+
+def nama_baru_dari_blok(blok, terlihat):
+    """v8.3.4: nama-nama blok terselek yang BELUM terlihat. Tiap
+    langkah SHIFT+panah bawah menambah TEPAT satu baris di bawah
+    blok, jadi hasil ini (biasanya satu nama) = video berikutnya
+    menurut urutan klik. Pembandingan pakai kunci_nama (bebas
+    ekstensi - clipboard/kotak memberi ekstensi, OCR tidak)."""
+    return [n for n in (blok or [])
+            if kunci_nama(n) and kunci_nama(n) not in terlihat]
+
+
 def baca_satu_nama_terselek(mesin):
     """v8.3.3: baca nama video yang TERSELEK SAAT INI di dialog
     pilih file (seleksi satu item) dengan TIGA cara berurutan -
@@ -3568,10 +3598,13 @@ def baca_satu_nama_terselek(mesin):
 
 def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     """v8.3.2: langkah PILIH+OCR VIDEO DIALOG - klik TITIK = video
-    PERTAMA di dialog pilih file, lalu nama dibaca SATU-SATU
-    (3 cara per item: clipboard Ctrl+C / kotak 'File name' / OCR
-    baris terselek - v8.3.3) + panah bawah antar nama: urutan hasil
-    PASTI = urutan klik (atas -> bawah).
+    PERTAMA di dialog pilih file. Item 1 dibaca seleksi tunggal
+    (3 cara: clipboard Ctrl+C / kotak 'File name' / OCR - v8.3.3);
+    item 2+ seleksi DITUMBUHKAN lewat SHIFT+panah bawah satu per
+    satu dan blok terselek dibaca OCR (v8.3.4 - mekanisme terbukti
+    jalan di dialog user, panah bawah polos tidak memindahkan
+    seleksi): nama baru = satu-satunya nama blok yang belum
+    terlihat -> urutan hasil tetap = urutan klik (atas -> bawah).
     (v8.3 lama: SHIFT+panah blok + baca kotak/OCR -> nama kembar &
     urutan acak - laporan user.) Nama LANGSUNG:
       - mengganti antrean nama yang sedang jalan (videos[:] - objek
@@ -3595,34 +3628,74 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     if jml < 1:
         jml = len(videos or [])
     jml = max(0, min(jml, 999))
-    # v8.3.2: baca nama SATU-PER-SATU - klik titik memilih video
-    # pertama, lalu setiap nama disalin lewat Ctrl+C dan panah bawah
-    # pindah ke video berikutnya. Urutan hasil = urutan klik, nama
-    # ASLI dari clipboard (bukan OCR), tidak terpengaruh tema.
+    # v8.3.4: mekanisme TERBUKTI di dialog user (v8.3.1): blok
+    # terselek ditumbuhkan SHIFT+panah bawah dan dibaca OCR. Item 1
+    # dibaca seleksi tunggal (3 cara), tiap langkah berikut menambah
+    # tepat satu baris di bawah -> nama baru = satu-satunya nama
+    # blok yang belum terlihat -> urutan tetap = urutan klik.
+    # (v8.3.3 pakai panah bawah polos per item: di dialog user
+    # seleksi tidak berpindah -> hanya video pertama terambil.)
     nama_baru = []
     diag = []
     cara_pakai = set()
+    terlihat = set()
+    gagal_blok = 0
     jeda_baca = max(0.05, _angka(l.get("jeda_klik"), 0.5, 0.05, 60))
-    for k in range(jml):
+    # item 1: seleksi tunggal, 3 cara (clipboard / kotak / OCR)
+    potongan, cara_k = baca_satu_nama_terselek(mesin)
+    if potongan:
+        nama_baru.append(potongan[0])
+        terlihat.add(kunci_nama(potongan[0]))
+        cara_pakai.add(cara_k)
+    else:
+        diag.append("nama 1/{} tidak terbaca ({})".format(jml, cara_k))
+    # item 2+: tumbuhkan seleksi satu per satu (SHIFT+panah bawah)
+    for k in range(1, jml):
         if mesin.stop_event.is_set():
             return "stop"
         mesin._set_status(
-            "PILIH+OCR: menyalin nama {}/{} lewat Ctrl+C..."
+            "PILIH+OCR: menambah video {}/{} (SHIFT+panah bawah)..."
             .format(k + 1, jml), C_BLUE)
-        potongan, cara_k = baca_satu_nama_terselek(mesin)
-        if potongan:
-            nama_baru.extend(potongan[:8])
-            cara_pakai.add(cara_k)
-        else:
-            diag.append("nama {}/{} tidak terbaca ({})".format(
-                k + 1, jml, cara_k))
-        if k < jml - 1:
-            try:
+        try:
+            with mesin.kb.pressed(Key.shift):
                 mesin.kb.press(Key.down)
                 mesin.kb.release(Key.down)
-            except Exception as e:
-                diag.append("panah bawah gagal: {}".format(e))
-            time.sleep(max(0.1, jeda_baca * 0.6))
+        except Exception as e:
+            diag.append("SHIFT+panah gagal: {}".format(e))
+        time.sleep(max(0.2, jeda_baca))
+        blok = []
+        for coba in range(2):
+            try:
+                blok = ocr_baris_terselek_dialog() or []
+            except Exception:
+                blok = []
+            if nama_baru_dari_blok(blok, terlihat):
+                break
+            time.sleep(0.4)
+        baru = nama_baru_dari_blok(blok, terlihat)
+        if not blok:
+            gagal_blok += 1
+            diag.append("blok {}/{} tidak terbaca".format(k + 1, jml))
+            if gagal_blok >= 2:
+                break
+            continue
+        gagal_blok = 0
+        if not baru:
+            diag.append("seleksi {}/{} tidak bertambah (ujung "
+                        "daftar?)".format(k + 1, jml))
+            break
+        for n in blok:
+            terlihat.add(kunci_nama(n))
+        if len(nama_baru) == 0 and len(baru) > 1:
+            # item 1 gagal dibaca: baris 1 ikut di blok pertama -
+            # ambil semua urut keluaran OCR (visual atas -> bawah)
+            nama_baru.extend(baru)
+        else:
+            nama_baru.append(baru[-1])   # baris terbawah = terbaru
+            if len(baru) > 1:
+                diag.append("blok {}/{} +{} nama baru".format(
+                    k + 1, jml, len(baru)))
+        cara_pakai.add("ocr-blok")
     nama_baru = list(dict.fromkeys(nama_baru))   # buang nama kembar
     if not nama_baru:
         pesan = ("PILIH+OCR: nama video tidak terbaca setelah {} "
@@ -5883,10 +5956,11 @@ class CutMotionsTab(PerekamAksiMixin):
                 self.prop_body,
                 text="PILIH+OCR VIDEO DIALOG (v8.3.2): TITIK X,Y "
                      "di atas = video PERTAMA di dialog pilih file. "
-                     "Saat jalan: klik titik itu, lalu nama dibaca "
-                     "SATU-SATU dari atas ke bawah (Ctrl+C + panah "
-                     "turun otomatis - urutan hasil = URUTAN KLIK, "
-                     "nama ASLI dari clipboard Windows, tanpa OCR). "
+                     "Saat jalan: klik titik itu (video 1 dibaca 3 "
+                     "cara: clipboard/kotak nama/OCR), lalu seleksi "
+                     "DITUMBUHKAN dengan SHIFT+panah bawah satu per "
+                     "satu dan setiap video baru dibaca dari blok "
+                     "terselek - urutan hasil = URUTAN KLIK. "
                      "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
                      "maju urut per putaran dan NAMA YANG SUDAH "
                      "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
@@ -10964,10 +11038,11 @@ class StudioMakroTab(PerekamAksiMixin):
                 self.prop_body,
                 text="PILIH+OCR VIDEO DIALOG (v8.3.2): TITIK X,Y "
                      "di atas = video PERTAMA di dialog pilih file. "
-                     "Saat jalan: klik titik itu, lalu nama dibaca "
-                     "SATU-SATU dari atas ke bawah (Ctrl+C + panah "
-                     "turun otomatis - urutan hasil = URUTAN KLIK, "
-                     "nama ASLI dari clipboard Windows, tanpa OCR). "
+                     "Saat jalan: klik titik itu (video 1 dibaca 3 "
+                     "cara: clipboard/kotak nama/OCR), lalu seleksi "
+                     "DITUMBUHKAN dengan SHIFT+panah bawah satu per "
+                     "satu dan setiap video baru dibaca dari blok "
+                     "terselek - urutan hasil = URUTAN KLIK. "
                      "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
                      "maju urut per putaran dan NAMA YANG SUDAH "
                      "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
@@ -14469,6 +14544,14 @@ def main():
                         and cara_fb == "ocr-sel"
                         and nama_fb2 == []
                         and cara_fb2 == "gagal"))
+            # v8.3.4: diff blok - nama baru bebas ekstensi
+            cek.append(("PILIHOCR_TUMBUH",
+                        nama_baru_dari_blok(
+                            ["testes.mp4", "testes (1)"], {"testes"})
+                        == ["testes (1)"]
+                        and nama_baru_dari_blok([], set()) == []
+                        and kunci_nama('"C:/x/Testes (2).MP4"')
+                        == "testes (2)"))
             cek.append(("STUDIO_PILIHOCR",
                         "PILIHOCR" in JENIS_STUDIO
                         and LABEL_JENIS.get("PILIHOCR")
