@@ -552,6 +552,12 @@ FITUR BARU V8.0 - KLIK + OCR:
       (laporan user: caption semua video sama, memakai nama video
       pertama terus). Semua nama sudah dipakai -> ingatan otomatis
       reset (batch baru mulai dari nama pertama).
+  (h) V8.3.6: proses selek+baca nama DIPERPAT: jeda antar video
+      0.5 -> ~0.22 detik (mengikuti kolom jeda, x 0.45), jeda retry
+      OCR 0.4 -> 0.15, tunggu Ctrl+C dirapatkan; cara baca yang
+      terbukti sukses diingat dan dicoba paling dulu di run
+      berikutnya (hemat ~0.5 detik per run). Perkiraan 5 video:
+      ~6-9 -> ~3.5-5.5 detik (di luar proses upload situs).
 
   Uji: python cut_uploader.py --selftest-tema  (67 cek).
 
