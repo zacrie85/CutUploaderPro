@@ -8,8 +8,8 @@
 
 [Setup]
 AppName=CutUploader Pro
-AppVersion=8.3.7
-AppVerName=CutUploader Pro v8.3.7 (Macro Studio Edition)
+AppVersion=8.3.8
+AppVerName=CutUploader Pro v8.3.8 (Macro Studio Edition)
 AppPublisher=zacrie85
 AppPublisherURL=https://github.com/zacrie85/CutUploaderPro
 AppSupportURL=https://github.com/zacrie85/CutUploaderPro

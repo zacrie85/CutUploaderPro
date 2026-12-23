@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.7  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.8  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -572,6 +572,23 @@
            panel/detail/docstring diikuti). 4-5 video: ~30 detik ->
            ~4-5 detik. Selftest +1: PILIHOCR_SEKALI (total tema
            kini 68).
+     - v8.3.8: PERBAIKAN (laporan user + video 'lihat ini
+           kawan.mp4': 'klik + ocr nya 2 kali men select file yang
+           sama') - di rekaman, seleksi terlihat TUMBUH lalu
+           MENYUSUT lalu TUMBUH lagi file yang sama. Dua akar &
+           dua perbaikan: (A) jalur cepat v8.3.7 bila jumlah blok
+           tidak pas menyusutkan seleksi (SHIFT+panah atas) lalu
+           baca per langkah menumbuhkan ulang FILE YANG SAMA ->
+           kini tumbuh_dan_baca_blok 3 usaha OCR dan hasil terbaik
+           DIPAKAI APA ADANYA (pas=True bila jumlah pasti; status
+           oranye jelas) - baca per langkah hanya bila OCR kosong
+           total; (B) ANTI PILIH ULANG - langkah PILIH+OCR dengan
+           TITIK SAMA saat dialog masih terbuka (belum Open)
+           DILEWATI (penanda mesin.pilih_ocr_titik_terakhir diatur
+           saat sukses, di-reset tiap run baru di _start; titik
+           beda/dialog baru tetap dibaca). Selftest PILIHOCR_SEKALI
+           diperbarui: pas/kurang/kosong (total tema kini 68,
+           nomor cek sama).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -689,7 +706,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.7"
+APP_VERSION = "8.3.8"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3722,9 +3739,14 @@ def tumbuh_dan_baca_blok(mesin, jml, jeda_baca):
     baca per langkah butuh ~6-8 detik per video; dengan cara ini
     OCR hanya 1x (5 video: ~30 detik -> ~4-5 detik). Blok = baris
     titik + (jml-1) baris di bawahnya, urut visual atas->bawah =
-    urutan klik. Kembalikan daftar nama BILA jumlah PASTI jml
-    (blok terbaca lengkap), selain itu None (pemanggil fallback ke
-    jalan per langkah v8.3.6)."""
+    urutan klik.
+    v8.3.8: 3 usaha OCR; bila jumlah tetap tidak pas juga, hasil
+    TERBAIK (terbanyak) DIPAKAI APA ADANYA - pemanggil TIDAK boleh
+    mengecilkan seleksi lalu menumbuhkan blok yang sama lagi
+    (laporan user v8.3.7: 'klik + ocr nya 2 kali men select file
+    yang sama'). Kembalikan (daftar, pas) - pas=True bila jumlah
+    PASTI jml; None bila OCR kosong total / berhenti (barulah
+    pemanggil boleh jatuh ke baca per langkah v8.3.6)."""
     if jml <= 1:
         return None
     try:
@@ -3738,14 +3760,21 @@ def tumbuh_dan_baca_blok(mesin, jml, jeda_baca):
     except Exception:
         return None
     time.sleep(0.35)
-    for coba in range(2):
+    terbaik = []
+    for coba in range(3):
+        if mesin.stop_event.is_set():
+            break
         try:
             blok = ocr_baris_terselek_dialog() or []
         except Exception:
             blok = []
         if len(blok) == jml:
-            return blok
+            return blok, True
+        if len(blok) > len(terbaik):
+            terbaik = list(blok)
         time.sleep(0.3)
+    if terbaik:
+        return terbaik, False
     return None
 
 
@@ -3756,10 +3785,12 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     antar langkah) lalu SEMUA nama dibaca OCR SEKALI (video user
     v8.3.6: OCR ~3-4 detik/bacaan di PC-nya -> baca per langkah
     ~6-8 detik per video). Blok = baris titik + baris di bawahnya
-    urut visual atas->bawah = urutan klik. Bila jumlah nama tidak
-    pas -> kembali ke baca per langkah v8.3.6 (item 1 dibaca 3
-    cara + blok bertumbuh per langkah - lebih lambat tapi
-    terbukti).
+    urut visual atas->bawah = urutan klik. v8.3.8: bila jumlah
+    tidak pas -> blok dipakai APA ADANYA (TIDAK menyusut lalu
+    menumbuhkan ulang file yang sama - laporan user 'klik + ocr
+    nya 2 kali men select file yang sama'); PILIH+OCR dgn titik
+    sama saat dialog masih terbuka DILEWATI; baca per langkah
+    v8.3.6 hanya bila OCR kosong total.
     (v8.3 lama: SHIFT+panah blok + baca kotak/OCR -> nama kembar &
     urutan acak - laporan user.) Nama LANGSUNG:
       - mengganti antrean nama yang sedang jalan (videos[:] - objek
@@ -3775,6 +3806,25 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
         return None
     if mesin.stop_event.is_set():
         return "stop"
+    # v8.3.8: ANTI PILIH ULANG YANG SAMA (laporan user v8.3.7: 'klik
+    # + ocr nya 2 kali men select file yang sama') - bila langkah
+    # PILIH+OCR dengan TITIK SAMA sudah jalan di sesi dialog yang
+    # sama (dialog masih terbuka - belum di-Open/ditutup), langkah
+    # kedua DILEWATI: nama sudah ada di box, seleksi tidak perlu
+    # diulang. Titik beda / dialog baru (sesi baru) -> tetap dibaca.
+    sudah_t = getattr(mesin, "pilih_ocr_titik_terakhir", None)
+    if sudah_t and os.name == "nt" \
+            and tuple(sudah_t) == tuple(titik or ()):
+        try:
+            if temukan_dialog_buka_file():
+                mesin._set_status("PILIH+OCR: dilewati - titik sama & "
+                                  "dialog masih terbuka & nama sudah "
+                                  "dibaca langkah PILIH+OCR sebelumnya "
+                                  "(anti pilih ulang file yang sama).",
+                                  C_ORANGE)
+                return None
+        except Exception:
+            pass
     studio_klik_titik(mesin, titik)
     mesin._sleep(max(0.05, _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
     jml = int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))
@@ -3800,19 +3850,31 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     # cepat, TANPA OCR antar langkah) lalu OCR SEKALI di akhir
     # (video user v8.3.6: OCR ~3-4 detik per bacaan di PC-nya ->
     # baca per langkah ~6-8 detik per video; kini 5 video ~4-5
-    # detik). Bila jumlah nama tidak pas/OCR gagal -> SHIFT+panah
-    # atas kembali ke seleksi tunggal + baca per langkah (v8.3.6).
+    # detik). Bila jumlah tidak pas -> blok dipakai apa adanya
+    # (v8.3.8, TIDAK memilih ulang - laporan user: file yang sama
+    # terpilih 2x); baca per langkah hanya bila OCR kosong total.
     cepat_ok = False
     if jml > 1:
         mesin._set_status("PILIH+OCR: menumbuhkan blok {} video "
                           "(SHIFT+panah cepat)...".format(jml), C_BLUE)
         cepat = tumbuh_dan_baca_blok(mesin, jml, jeda_baca)
         if cepat:
-            nama_baru = list(cepat)
+            blok_cepat, pas = cepat
+            nama_baru = list(blok_cepat)
             cara_pakai.add("ocr-blok")
             cepat_ok = True
+            if pas:
+                mesin._set_status("PILIH+OCR: blok {} nama terbaca "
+                                  "sekaligus (OCR 1x)...".format(
+                                      len(blok_cepat)), C_BLUE)
+            else:
+                mesin._set_status("PILIH+OCR: blok terbaca {} nama "
+                                  "(diminta {}) - dipakai apa adanya, "
+                                  "TIDAK memilih ulang (bila kurang: "
+                                  "periksa jeda/tema dialog).".format(
+                                      len(blok_cepat), jml), C_ORANGE)
     if not cepat_ok and jml > 1:
-        # blok cepat gagal -> kembali ke seleksi TUNGGAL (video 1)
+        # OCR kosong total -> kembali ke seleksi TUNGGAL (video 1)
         try:
             for _ in range(jml - 1):
                 if mesin.stop_event.is_set():
@@ -3906,6 +3968,10 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
             mesin._update_count()
         if hasattr(mesin, "root") and hasattr(mesin, "_update_preview"):
             mesin.root.after(0, mesin._update_preview)
+    except Exception:
+        pass
+    try:
+        mesin.pilih_ocr_titik_terakhir = tuple(titik or ())
     except Exception:
         pass
     mesin._set_status(
@@ -6145,8 +6211,10 @@ class CutMotionsTab(PerekamAksiMixin):
                      "DITUMBUHKAN PENUH dengan SHIFT+panah bawah "
                      "(cepat, tanpa OCR antar langkah), lalu SEMUA "
                      "nama dibaca OCR SEKALI - urutan hasil = "
-                     "URUTAN KLIK; jumlah tidak pas -> otomatis "
-                     "kembali ke baca per langkah. "
+                     "URUTAN KLIK; jumlah tidak pas -> dipakai "
+                     "apa adanya (tidak memilih ulang); langkah "
+                     "PILIH+OCR dgn titik sama saat dialog masih "
+                     "terbuka dilewati (anti pilih ulang). "
                      "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
                      "maju urut per putaran dan NAMA YANG SUDAH "
                      "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
@@ -11228,8 +11296,10 @@ class StudioMakroTab(PerekamAksiMixin):
                      "DITUMBUHKAN PENUH dengan SHIFT+panah bawah "
                      "(cepat, tanpa OCR antar langkah), lalu SEMUA "
                      "nama dibaca OCR SEKALI - urutan hasil = "
-                     "URUTAN KLIK; jumlah tidak pas -> otomatis "
-                     "kembali ke baca per langkah. "
+                     "URUTAN KLIK; jumlah tidak pas -> dipakai "
+                     "apa adanya (tidak memilih ulang); langkah "
+                     "PILIH+OCR dgn titik sama saat dialog masih "
+                     "terbuka dilewati (anti pilih ulang). "
                      "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
                      "maju urut per putaran dan NAMA YANG SUDAH "
                      "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
@@ -12519,6 +12589,10 @@ class StudioMakroTab(PerekamAksiMixin):
                 "untuk menambah langkah pertama.\n\nAtau klik TEMPLATE "
                 "CUTMOTIONS untuk mengisi alur CutMotions otomatis.")
             return
+        # v8.3.8: reset penanda anti-pilih-ulang (PILIH+OCR dgn
+        # titik sama & dialog masih terbuka dilewati) - tiap run
+        # baru boleh memilih ulang dari awal.
+        self.pilih_ocr_titik_terakhir = None
         # ---- validasi blok ULANGI ----
         buka = 0
         for l in self.langkah:
@@ -14800,21 +14874,26 @@ def main():
                     self.kb = KbCepat()
 
             hitung_sk = [0]
+            isi_stub = ["a (1)", "a (2)", "a (3)"]
 
             def ocr_blok_stub():
                 hitung_sk[0] += 1
-                return ["a (1)", "a (2)", "a (3)"]
+                return list(isi_stub)
 
             globals()["ocr_baris_terselek_dialog"] = ocr_blok_stub
             m_sk = MesinCepat()
             has_sk = tumbuh_dan_baca_blok(m_sk, 3, 0.5)
+            has_kurang = tumbuh_dan_baca_blok(m_sk, 4, 0.5)
+            isi_stub[:] = []
+            jml_kosong = tumbuh_dan_baca_blok(m_sk, 5, 0.5)
             cek.append(("PILIHOCR_SEKALI",
-                        has_sk == ["a (1)", "a (2)", "a (3)"]
-                        and hitung_sk[0] == 1
-                        and tumbuh_dan_baca_blok(m_sk, 4, 0.5) is None
-                        and hitung_sk[0] == 3
+                        has_sk == (["a (1)", "a (2)", "a (3)"], True)
+                        and has_kurang
+                        == (["a (1)", "a (2)", "a (3)"], False)
+                        and jml_kosong is None
+                        and hitung_sk[0] == 7
                         and tumbuh_dan_baca_blok(m_sk, 1, 0.5) is None
-                        and hitung_sk[0] == 3))
+                        and hitung_sk[0] == 7))
             cek.append(("STUDIO_PILIHOCR",
                         "PILIHOCR" in JENIS_STUDIO
                         and LABEL_JENIS.get("PILIHOCR")

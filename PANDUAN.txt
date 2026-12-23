@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3.7 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.8 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -565,6 +565,13 @@ FITUR BARU V8.0 - KLIK + OCR:
       nama dibaca OCR SEKALI (diterima bila jumlah nama pas; bila
       tidak, otomatis kembali ke baca per langkah). 4-5 video:
       ~30 detik -> ~4-5 detik.
+  (j) V8.3.8: PERBAIKAN 'klik + ocr 2 kali men select file yang
+      sama' (video user): (A) bila jumlah blok tidak pas, blok
+      DIPAKAI APA ADANYA - tidak lagi menyusut lalu menumbuhkan
+      ulang file yang sama (baca per langkah hanya bila OCR kosong
+      total); (B) ANTI PILIH ULANG - langkah PILIH+OCR dgn titik
+      sama saat dialog masih terbuka DILEWATI (penanda di-reset
+      tiap run baru; titik beda/dialog baru tetap dibaca).
 
   Uji: python cut_uploader.py --selftest-tema  (68 cek).
 
