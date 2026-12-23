@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3.1 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.2 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -515,11 +515,26 @@ FITUR BARU V8.0 - KLIK + OCR:
   ISI VIDEO & CAPTION sesudahnya memakai nama sesuai urutan
   pilihan (ASAL NAMA VIDEO = 'Daftar video (urutan)').
   Properti langkah: JUMLAH VIDEO DISELEK (0 = ikut kartu) dan
-  JEDA SEBELUM SHIFT+PANAH (bawaan 0.5 detik). Dialog sebaiknya
+  JEDA ANTAR NAMA (bawaan 0.5 detik). Dialog sebaiknya
   tampilan List/Details. Juga bisa jadi langkah ekstra di alur
   CutMotions.
+  PERBAIKAN + FITUR BARU V8.3.2 (laporan user: 'nama yang diambil
+  sama semua', 'urutan tidak beraturan - nomor 5 di paling atas',
+  'caption tidak berurutan hanya yang paling atas'):
+  (a) klik+ocr kini membaca nama SATU-SATU lewat Ctrl+C (clipboard
+      Windows) + panah bawah antar nama - urutan hasil = URUTAN
+      KLIK (atas ke bawah), nama ASLI tanpa OCR, tidak terpengaruh
+      tema dialog. Tidak lagi memakai SHIFT+panah blok.
+  (b) tanpa blok ULANGI-MULAI/AKHIR (alur diulang lewat ULANGI
+      SEMUA / PUTARAN), caption kini MAJU URUT tiap putaran
+      (dulu selalu memakai nama paling atas saja).
+  (c) FITUR BARU: nama video yang sudah DIPAKAI untuk caption
+      LANGSUNG DIHAPUS dari box daftar video kartu (permintaan
+      user) - box mengecil tiap video terunggah.
+  (d) Tip: taruh langkah klik+ocr SEKALI di awal alur (di luar
+      ULANGI SEMUA) - daftar terisi sekali, caption berurutan.
 
-  Uji: python cut_uploader.py --selftest-tema  (56 cek).
+  Uji: python cut_uploader.py --selftest-tema  (63 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.1  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.2  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -481,6 +481,25 @@
            klik+ocr TIDAK BISA diatur dari panel - detail tabel
            selalu 'belum diatur' dan langkah dilewati saat jalan).
            Uji ulang: tema 60/60 True, regresi 19/19 hijau.
+     - v8.3.2: PERBAIKAN + FITUR BARU langkah klik+ocr (laporan
+           user: 'nama yang diambil sama semua', 'urutan tidak
+           beraturan - nomor 5 di paling atas', 'caption tidak
+           berurutan hanya yang paling atas'):
+           (a) baca nama SATU-PER-SATU lewat Ctrl+C (clipboard
+               Windows, helper baca_clipboard_teks/kosongkan_clipboard
+               - pyperclip atau ctypes CF_UNICODETEXT) + panah bawah
+               antar nama -> urutan hasil = urutan klik, nama ASLI,
+               tanpa SHIFT dan tanpa OCR (dulu: nama kembar & urutan
+               acak);
+           (b) runner Studio: tanpa blok ULANGI, idx = putaran-1
+               (helper idx_langkah_studio) -> caption maju urut tiap
+               putaran (dulu selalu 0 -> caption semua sama);
+           (c) FITUR BARU: nama video terpakai LANGSUNG DIHAPUS dari
+               antrean/box kartu (studio_lepas_nama_terpakai - pencocokan
+               longgar path/basename/ekstensi) - permintaan user;
+           (d) panel properti + detail tabel + PANDUAN disesuaikan;
+           (e) selftest +3: PILIHOCR_CLIPBOARD, PILIHOCR_IDX_PUTARAN,
+               PILIHOCR_LEPAS_NAMA (total tema kini 63).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -598,7 +617,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.1"
+APP_VERSION = "8.3.2"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2135,8 +2154,8 @@ def studio_detail_teks(l):
         return teks
     if jenis == "PILIHOCR":
         jml = int(_angka(l.get("jumlah_ocr"), 0, 0, 100000))
-        return "{} | klik+Shift+panah+baca nama | jumlah: {}".format(
-            pos_t, jml if jml else "ikut kartu")
+        return ("{} | klik+salin nama+panah turun | jumlah: {}"
+                .format(pos_t, jml if jml else "ikut kartu"))
     if jenis == "JEDA":
         return "tunggu {:.1f} detik".format(
             _angka(l.get("detik"), 1.0, 0, 86400))
@@ -2514,6 +2533,7 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
                 nm = videos[idx] if 0 <= idx < len(videos) \
                     else videos[0]
                 nm = os.path.splitext(os.path.basename(nm))[0]
+                studio_lepas_nama_terpakai(mesin, nm)
                 teks = compose_caption(caption, nm, video_dulu=True)
             else:
                 teks = (caption or "").strip()
@@ -2543,6 +2563,10 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
                 if antre:
                     nm = antre[idx] if 0 <= idx < len(antre) \
                         else antre[0]
+            if nm and not nama_layar:
+                # v8.3.2 (permintaan user): nama terpakai LANGSUNG
+                # DIHAPUS dari box/antrean kartu.
+                studio_lepas_nama_terpakai(mesin, nm)
             angka = angka_akhir_video(nm) if nm else ""
             nm_tampil = nama_tanpa_angka_akhir(nm) if nm else ""
             teks = bangun_caption3(l.get("cap1"), l.get("cap2"),
@@ -3390,12 +3414,113 @@ def tangkap_nama_dialog_terselek():
         return [], "gagal"
 
 
+def baca_clipboard_teks():
+    """v8.3.2: baca teks clipboard Windows (tanpa dependensi baru:
+    coba pyperclip bila terpasang, lalu ctypes CF_UNICODETEXT).
+    Kembalikan str atau None (gagal/bukan teks)."""
+    if os.name != "nt":
+        return None
+    try:
+        import pyperclip
+        t = pyperclip.paste()
+        if isinstance(t, str):
+            return t
+    except Exception:
+        pass
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        k = ctypes.windll.kernel32
+        CF_UNICODETEXT = 13
+        if not u.OpenClipboard(0):
+            return None
+        try:
+            if not u.IsClipboardFormatAvailable(CF_UNICODETEXT):
+                return None
+            h = u.GetClipboardData(CF_UNICODETEXT)
+            if not h:
+                return None
+            p = k.GlobalLock(h)
+            if not p:
+                return None
+            try:
+                return ctypes.wstring_at(p)
+            finally:
+                k.GlobalUnlock(h)
+        finally:
+            u.CloseClipboard()
+    except Exception:
+        return None
+
+
+def kosongkan_clipboard():
+    """v8.3.2: kosongkan clipboard sebelum Ctrl+C supaya hasil baca
+    PASTI berasal dari salinan nama yang baru (bukan isian lama)."""
+    if os.name != "nt":
+        return
+    try:
+        import pyperclip
+        pyperclip.copy("")
+        return
+    except Exception:
+        pass
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        if u.OpenClipboard(0):
+            u.EmptyClipboard()
+            u.CloseClipboard()
+    except Exception:
+        pass
+
+
+def studio_lepas_nama_terpakai(mesin, nm):
+    """v8.3.2 (permintaan user): nama video yang BARU DIPAKAI untuk
+    caption LANGSUNG DIHAPUS dari antrean kartu (box VIDEO TERPILIH)
+    supaya kelihatan sisa mana yang belum, dan tidak terpakai dua
+    kali. Pencocokan longgar: path/basename, dengan/tanpa ekstensi.
+    Aman dipanggil dari thread pekerja."""
+    if not nm:
+        return
+    try:
+        vt = list(getattr(mesin, "video_terpilih", []) or [])
+        dasar = os.path.splitext(os.path.basename(str(nm)))[0].lower()
+
+        def sama(v):
+            b = os.path.splitext(os.path.basename(str(v)))[0].lower()
+            return b == dasar or str(v).lower() == str(nm).lower()
+
+        sisa = [v for v in vt if not sama(v)]
+        if len(sisa) != len(vt):
+            mesin.video_terpilih = sisa
+            if hasattr(mesin, "_refresh_video_list"):
+                mesin._refresh_video_list()
+            elif hasattr(mesin, "_update_count"):
+                mesin._update_count()
+            if hasattr(mesin, "root") and                     hasattr(mesin, "_update_preview"):
+                mesin.root.after(0, mesin._update_preview)
+    except Exception:
+        pass
+
+
+def idx_langkah_studio(loop_stack, putaran):
+    """v8.3.2: indeks nama video utk langkah yang berjalan: di dalam
+    blok ULANGI-MULAI/AKHIR = counter blok (seperti dulu); TANPA blok
+    (alur berulang lewat ULANGI SEMUA / PUTARAN) = nomor putaran-1 -
+    dulu selalu 0 sehingga caption semua putaran memakai nama paling
+    atas saja (laporan user v8.3.1: 'caption tidak berurutan')."""
+    if loop_stack:
+        return int(loop_stack[-1].get("idx", 0) or 0)
+    return max(0, int(putaran or 1) - 1)
+
+
 def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
-    """v8.3: langkah PILIH+OCR VIDEO DIALOG (permintaan user yang
-    selalu memakai STUDIO MAKRO): klik TITIK = video PERTAMA di
-    dialog pilih file, tahan SHIFT + panah bawah (jumlah-1)x, lalu
-    nama-nama terselek DIBACA (kotak 'File name' / OCR sel bebas
-    tema) dan LANGSUNG:
+    """v8.3.2: langkah PILIH+OCR VIDEO DIALOG - klik TITIK = video
+    PERTAMA di dialog pilih file, lalu nama dibaca SATU-SATU lewat
+    Ctrl+C (clipboard Windows - nama ASLI, tanpa OCR) + panah bawah
+    antar nama: urutan hasil PASTI = urutan klik (atas -> bawah).
+    (v8.3 lama: SHIFT+panah blok + baca kotak/OCR -> nama kembar &
+    urutan acak - laporan user.) Nama LANGSUNG:
       - mengganti antrean nama yang sedang jalan (videos[:] - objek
         list yang SAMA dipakai langkah sesudahnya, termasuk ISI
         VIDEO & CAPTION dan blok ULANGI ikut-video)
@@ -3416,28 +3541,52 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
         jml = int(jumlah or 0)
     if jml < 1:
         jml = len(videos or [])
-    n_shift = max(0, min(jml - 1, 999))
-    if n_shift:
+    jml = max(0, min(jml, 999))
+    # v8.3.2: baca nama SATU-PER-SATU - klik titik memilih video
+    # pertama, lalu setiap nama disalin lewat Ctrl+C dan panah bawah
+    # pindah ke video berikutnya. Urutan hasil = urutan klik, nama
+    # ASLI dari clipboard (bukan OCR), tidak terpengaruh tema.
+    nama_baru = []
+    diag = []
+    jeda_baca = max(0.05, _angka(l.get("jeda_klik"), 0.5, 0.05, 60))
+    for k in range(jml):
+        if mesin.stop_event.is_set():
+            return "stop"
         mesin._set_status(
-            "PILIH+OCR: SHIFT+panah bawah {}x (memilih {} video)..."
-            .format(n_shift, n_shift + 1), C_BLUE)
+            "PILIH+OCR: menyalin nama {}/{} lewat Ctrl+C..."
+            .format(k + 1, jml), C_BLUE)
+        kosongkan_clipboard()
+        time.sleep(0.12)
         try:
-            with mesin.kb.pressed(Key.shift):
-                for k in range(n_shift):
-                    if mesin.stop_event.is_set():
-                        return "stop"
-                    mesin.kb.press(Key.down)
-                    mesin.kb.release(Key.down)
-                    time.sleep(0.15)
+            with mesin.kb.pressed(Key.ctrl):
+                mesin.kb.press("c")
+                mesin.kb.release("c")
         except Exception as e:
-            mesin._set_status(
-                "PILIH+OCR: gagal menekan SHIFT+panah bawah: {}"
-                .format(e), C_ORANGE)
-    mesin._sleep(0.6)   # dialog menata seleksi + kotak nama terisi
-    nama_baru, cara = tangkap_nama_dialog_terselek()
+            diag.append("Ctrl+C gagal: {}".format(e))
+        time.sleep(max(0.2, jeda_baca))
+        teks = baca_clipboard_teks()
+        potongan = urai_nama_dialog(teks or "")
+        if potongan:
+            nama_baru.extend(potongan[:8])
+        else:
+            diag.append("nama {}/{} tidak terbaca".format(k + 1, jml))
+            if not teks:
+                diag.append("clipboard kosong - Ctrl+C tidak "
+                            "menghasilkan teks (dialog tidak standar "
+                            "atau fokus bukan di daftar file)")
+                break
+        if k < jml - 1:
+            try:
+                mesin.kb.press(Key.down)
+                mesin.kb.release(Key.down)
+            except Exception as e:
+                diag.append("panah bawah gagal: {}".format(e))
+            time.sleep(max(0.1, jeda_baca * 0.6))
+    nama_baru = list(dict.fromkeys(nama_baru))   # buang nama kembar
     if not nama_baru:
-        pesan = ("PILIH+OCR: nama video terselek tidak terbaca "
-                 "(DIAGNOSA: {}).".format(diag_klik_ocr()))
+        pesan = ("PILIH+OCR: nama video tidak terbaca (DIAGNOSA: "
+                 "{}). Nama lama tetap dipakai.".format(
+                     "; ".join(diag) if diag else "tidak ada data"))
         if not (videos or []):
             pesan += (" Kartu juga kosong - langkah ISI VIDEO & "
                       "CAPTION sesudahnya dilewati (tidak ada nama).")
@@ -3459,8 +3608,9 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     except Exception:
         pass
     mesin._set_status(
-        "PILIH+OCR: {} nama masuk daftar urutan (cara: {}) - caption "
-        "ikut urutan pilihan.".format(len(nama_baru), cara), C_GREEN)
+        "PILIH+OCR: {} nama masuk daftar urutan (urut klik) - "
+        "caption maju per putaran; nama terpakai otomatis dilepas "
+        "dari box.".format(len(nama_baru)), C_GREEN)
     return None
 
 
@@ -5686,21 +5836,23 @@ class CutMotionsTab(PerekamAksiMixin):
                 _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
             tk.Label(
                 self.prop_body,
-                text="PILIH+OCR VIDEO DIALOG (v8.3): TITIK X,Y di atas "
-                     "= video PERTAMA di dialog pilih file. Saat jalan: "
-                     "klik titik itu, SHIFT+panah bawah otomatis "
-                     "(memilih jumlah video), lalu nama yang terselek "
-                     "DIBACA (kotak 'File name' / OCR sel - bebas tema "
-                     "dark mode) dan MASUK DAFTAR VIDEO (URUTAN) kartu "
-                     "tab ini. Langkah ISI VIDEO & CAPTION sesudahnya "
-                     "memakai nama sesuai URUTAN PILIHAN (pakai ASAL "
-                     "NAMA VIDEO = 'Daftar video (urutan)'). Dialog "
-                     "sebaiknya tampilan List/Details.",
+                text="PILIH+OCR VIDEO DIALOG (v8.3.2): TITIK X,Y "
+                     "di atas = video PERTAMA di dialog pilih file. "
+                     "Saat jalan: klik titik itu, lalu nama dibaca "
+                     "SATU-SATU dari atas ke bawah (Ctrl+C + panah "
+                     "turun otomatis - urutan hasil = URUTAN KLIK, "
+                     "nama ASLI dari clipboard Windows, tanpa OCR). "
+                     "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
+                     "maju urut per putaran dan NAMA YANG SUDAH "
+                     "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
+                     "langkah ini SEKALI di awal (di luar ULANGI "
+                     "SEMUA) supaya cepat. Pakai dialog buka file "
+                     "Windows standar (Ctrl+C menyalin nama file).",
                 bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
                 wraplength=860, justify="left").pack(fill="x")
             r = self._baris_prop("JUMLAH VIDEO DISELEK (0 = ikut kartu)")
             self._ent_prop(r, self.pv["jumlah_ocr"], 6)
-            tk.Label(r, text="JEDA SEBELUM SHIFT+PANAH (detik):",
+            tk.Label(r, text="JEDA ANTAR NAMA (detik):",
                      bg=C_BG, fg=C_MUTED, font=F_XS).pack(
                          side="left", padx=(12, 4))
             self._ent_prop(r, self.pv["jeda_klik"], 6)
@@ -10765,21 +10917,23 @@ class StudioMakroTab(PerekamAksiMixin):
                 _angka(l.get("jeda_klik"), 0.5, 0.05, 60)))
             tk.Label(
                 self.prop_body,
-                text="PILIH+OCR VIDEO DIALOG (v8.3): TITIK X,Y di atas "
-                     "= video PERTAMA di dialog pilih file. Saat jalan: "
-                     "klik titik itu, SHIFT+panah bawah otomatis "
-                     "(memilih jumlah video), lalu nama yang terselek "
-                     "DIBACA (kotak 'File name' / OCR sel - bebas tema "
-                     "dark mode) dan MASUK DAFTAR VIDEO (URUTAN) kartu "
-                     "tab ini. Langkah ISI VIDEO & CAPTION sesudahnya "
-                     "memakai nama sesuai URUTAN PILIHAN (pakai ASAL "
-                     "NAMA VIDEO = 'Daftar video (urutan)'). Dialog "
-                     "sebaiknya tampilan List/Details.",
+                text="PILIH+OCR VIDEO DIALOG (v8.3.2): TITIK X,Y "
+                     "di atas = video PERTAMA di dialog pilih file. "
+                     "Saat jalan: klik titik itu, lalu nama dibaca "
+                     "SATU-SATU dari atas ke bawah (Ctrl+C + panah "
+                     "turun otomatis - urutan hasil = URUTAN KLIK, "
+                     "nama ASLI dari clipboard Windows, tanpa OCR). "
+                     "Nama masuk DAFTAR VIDEO (URUTAN) kartu; caption "
+                     "maju urut per putaran dan NAMA YANG SUDAH "
+                     "DIPAKAI OTOMATIS DIHAPUS dari box. Tip: taruh "
+                     "langkah ini SEKALI di awal (di luar ULANGI "
+                     "SEMUA) supaya cepat. Pakai dialog buka file "
+                     "Windows standar (Ctrl+C menyalin nama file).",
                 bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
                 wraplength=860, justify="left").pack(fill="x")
             r = self._baris_prop("JUMLAH VIDEO DISELEK (0 = ikut kartu)")
             self._ent_prop(r, self.pv["jumlah_ocr"], 6)
-            tk.Label(r, text="JEDA SEBELUM SHIFT+PANAH (detik):",
+            tk.Label(r, text="JEDA ANTAR NAMA (detik):",
                      bg=C_BG, fg=C_MUTED, font=F_XS).pack(
                          side="left", padx=(12, 4))
             self._ent_prop(r, self.pv["jeda_klik"], 6)
@@ -12271,7 +12425,8 @@ class StudioMakroTab(PerekamAksiMixin):
                     elif jenis in JENIS_STUDIO:
                         # v5.5: mesin langkah Studio kini fungsi modul
                         # bersama - dipakai juga oleh alur CutMotions
-                        idx = loop_stack[-1]["idx"] if loop_stack else 0
+                        # v8.3.2: tanpa blok ULANGI, idx = putaran-1
+                        idx = idx_langkah_studio(loop_stack, putaran)
                         if studio_jalankan_langkah(
                                 self, l, idx, videos, caption,
                                 len(videos) or int(_angka(
@@ -14222,6 +14377,35 @@ def main():
                     pass
             m_uji = MesinUjiV83()
             antrean_uji = []
+            # v8.3.2: urai clipboard + idx putaran + lepas nama
+            cek.append(("PILIHOCR_CLIPBOARD",
+                        urai_nama_dialog("a.mp4; b.mp4")
+                        == ["a.mp4", "b.mp4"]
+                        and urai_nama_dialog("a.mp4\nb.mp4")
+                        == ["a.mp4", "b.mp4"]
+                        and urai_nama_dialog('"x/y (1).mp4"')
+                        == ["y (1).mp4"]))
+            cek.append(("PILIHOCR_IDX_PUTARAN",
+                        idx_langkah_studio([], 1) == 0
+                        and idx_langkah_studio([], 3) == 2
+                        and idx_langkah_studio([{"idx": 4}], 1) == 4))
+
+            class MesinLepas:
+                def __init__(self):
+                    self.video_terpilih = ["testes.mp4",
+                                           "testes (1).mp4",
+                                           "testes (2).mp4"]
+                    self.segar = 0
+
+                def _refresh_video_list(self):
+                    self.segar += 1
+
+            m_lepas = MesinLepas()
+            studio_lepas_nama_terpakai(m_lepas, "testes (1)")
+            cek.append(("PILIHOCR_LEPAS_NAMA",
+                        m_lepas.video_terpilih
+                        == ["testes.mp4", "testes (2).mp4"]
+                        and m_lepas.segar == 1))
             cek.append(("STUDIO_PILIHOCR",
                         "PILIHOCR" in JENIS_STUDIO
                         and LABEL_JENIS.get("PILIHOCR")
