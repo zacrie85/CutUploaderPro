@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3.6 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.7 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -558,8 +558,15 @@ FITUR BARU V8.0 - KLIK + OCR:
       terbukti sukses diingat dan dicoba paling dulu di run
       berikutnya (hemat ~0.5 detik per run). Perkiraan 5 video:
       ~6-9 -> ~3.5-5.5 detik (di luar proses upload situs).
+  (i) V8.3.7: PERCEPATAN BESAR - video rekaman menunjukkan OCR di
+      PC user ~3-4 detik per bacaan (blok nambah 1 baris tiap
+      ~6-8 detik). Kini blok seleksi ditumbuhkan PENUH dulu
+      (SHIFT+panah bawah cepat, tanpa OCR antar langkah) lalu SEMUA
+      nama dibaca OCR SEKALI (diterima bila jumlah nama pas; bila
+      tidak, otomatis kembali ke baca per langkah). 4-5 video:
+      ~30 detik -> ~4-5 detik.
 
-  Uji: python cut_uploader.py --selftest-tema  (67 cek).
+  Uji: python cut_uploader.py --selftest-tema  (68 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.
