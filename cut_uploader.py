@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.4  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.3.5  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -524,6 +524,24 @@
            Urutan tetap = urutan klik; item 1 tetap 3 cara
            (clipboard/kotak/OCR). Selftest +1: PILIHOCR_TUMBUH
            (total tema kini 65).
+     - v8.3.5: PERBAIKAN (laporan user v8.3.4 + video rekaman:
+           'yang di pakai sebagai caption hanya di nama video yg
+           pertama di klik saja... captionnya sama semua untuk video
+           yang berbeda'). Rekaman membuktikan PILIH+OCR v8.3.4
+           BENAR (blok bertumbuh memilih testes (3),(4),(5); kotak
+           File name menulis ketiganya; box terisi) tetapi caption
+           memakai videos[idx] dan idx kembali 0 karena PILIH+OCR
+           mengisi ulang box tiap alur dijalankan -> nama pertama
+           dipakai terus (bukti: box berakhir (4),(5)). Kini
+           pilih_nama_video_berikutnya(): caption ambil nama
+           BERIKUTNYA yang belum pernah dipakai (urut klik),
+           ingatan di mesin.nama_video_terpakai (bertahan lintas
+           putaran & lintas run, pembanding kunci_nama bebas
+           ekstensi); semua nama sudah dipakai -> ingatan di-reset
+           (batch baru dari nama pertama). Berlaku utk caption3
+           ('Caption 1 + Nama + Caption 2'), 'Nama video + caption
+           dasar', dan antrean kartu. Selftest +1:
+           PILIHOCR_NEXT_NAMA (total tema kini 66).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -641,7 +659,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.4"
+APP_VERSION = "8.3.5"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -2554,8 +2572,12 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
                 teks = compose_caption(caption, nama_layar,
                                        video_dulu=True)
             elif videos:
-                nm = videos[idx] if 0 <= idx < len(videos) \
-                    else videos[0]
+                # v8.3.5: nama BERIKUTNYA yang belum pernah dipakai
+                # (urut klik) - bukan videos[idx] yang bisa mengulang
+                # nama pertama terus (laporan user v8.3.4: caption
+                # semua video sama)
+                nm, _reset_p = pilih_nama_video_berikutnya(mesin,
+                                                           videos)
                 nm = os.path.splitext(os.path.basename(nm))[0]
                 studio_lepas_nama_terpakai(mesin, nm)
                 teks = compose_caption(caption, nm, video_dulu=True)
@@ -2575,8 +2597,12 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
             # nama di layar; tanpa OCR pakai urutan daftar video.
             nm = nama_layar
             if not nm and videos:
-                nm = videos[idx] if 0 <= idx < len(videos) \
-                    else videos[0]
+                # v8.3.5: nama BERIKUTNYA yang belum pernah dipakai
+                # (urut klik) - ingatan terpakai bertahan walau box
+                # diisi ulang PILIH+OCR / alur diulang (laporan user
+                # v8.3.4: caption semua video memakai nama pertama)
+                nm, _reset_p = pilih_nama_video_berikutnya(mesin,
+                                                           videos)
             # v7.8.1: daftar videos KOSONG (kartu sumber belum diisi -
             # video dipilih manual di dialog situs - atau AMBIL DATA
             # DARI menunjuk tab yang kosong) -> jatuh ke antrean kartu
@@ -2585,8 +2611,9 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
             if not nm:
                 antre = antrean_kartu_mesin(mesin)
                 if antre:
-                    nm = antre[idx] if 0 <= idx < len(antre) \
-                        else antre[0]
+                    # v8.3.5: antrean kartu juga ambil nama berikutnya
+                    nm, _reset_p = pilih_nama_video_berikutnya(
+                        mesin, antre)
             if nm and not nama_layar:
                 # v8.3.2 (permintaan user): nama terpakai LANGSUNG
                 # DIHAPUS dari box/antrean kartu.
@@ -3554,6 +3581,38 @@ def nama_baru_dari_blok(blok, terlihat):
     ekstensi - clipboard/kotak memberi ekstensi, OCR tidak)."""
     return [n for n in (blok or [])
             if kunci_nama(n) and kunci_nama(n) not in terlihat]
+
+
+def pilih_nama_video_berikutnya(mesin, daftar):
+    """v8.3.5: ambil nama video BERIKUTNYA yang BELUM pernah dipakai
+    caption, berurutan dari atas daftar (= urutan klik). Ingatan
+    'sudah dipakai' disimpan di mesin.nama_video_terpakai (kunci
+    nama bebas ekstensi) sehingga TETAP KONSISTEN walau box VIDEO &
+    CAPTION diisi ulang oleh PILIH+OCR atau alur dijalankan ulang -
+    laporan user v8.3.4: caption semua putaran memakai nama video
+    pertama terus ('EP 3' semua) karena PILIH+OCR mengisi ulang box
+    dan idx mengulang dari 0. Bila SEMUA nama di daftar sudah
+    pernah dipakai -> ingatan di-reset (putaran batch baru dimulai
+    dari nama pertama). Kembalikan (nama, direset)."""
+    terpakai = getattr(mesin, "nama_video_terpakai", None)
+    if not isinstance(terpakai, set):
+        terpakai = set()
+        try:
+            mesin.nama_video_terpakai = terpakai
+        except Exception:
+            pass
+    urut = [n for n in (daftar or []) if str(n).strip()]
+    if not urut:
+        return None, False
+    sisa = [n for n in urut if kunci_nama(n) not in terpakai]
+    direset = False
+    if not sisa:
+        terpakai.clear()
+        direset = True
+        sisa = urut
+    nm = sisa[0]
+    terpakai.add(kunci_nama(nm))
+    return nm, direset
 
 
 def baca_satu_nama_terselek(mesin):
@@ -14552,6 +14611,22 @@ def main():
                         and nama_baru_dari_blok([], set()) == []
                         and kunci_nama('"C:/x/Testes (2).MP4"')
                         == "testes (2)"))
+            # v8.3.5: nama berikutnya yang belum dipakai +
+            # reset saat batch baru (semua sudah terpakai)
+            class MesinPakai:
+                pass
+
+            m_p = MesinPakai()
+            d_p = ["testes (3)", "testes (4)", "testes (5)"]
+            n_p1, _ = pilih_nama_video_berikutnya(m_p, d_p)
+            n_p2, _ = pilih_nama_video_berikutnya(m_p, d_p)
+            n_p3, _ = pilih_nama_video_berikutnya(m_p, d_p)
+            # PILIH+OCR mengisi ulang box dgn daftar yang sama...
+            n_p4, r_p = pilih_nama_video_berikutnya(m_p, d_p)
+            cek.append(("PILIHOCR_NEXT_NAMA",
+                        n_p1 == "testes (3)" and n_p2 == "testes (4)"
+                        and n_p3 == "testes (5)" and n_p4 == "testes (3)"
+                        and r_p is True))
             cek.append(("STUDIO_PILIHOCR",
                         "PILIHOCR" in JENIS_STUDIO
                         and LABEL_JENIS.get("PILIHOCR")
