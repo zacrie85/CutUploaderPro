@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.3.5 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.3.6 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -553,7 +553,7 @@ FITUR BARU V8.0 - KLIK + OCR:
       pertama terus). Semua nama sudah dipakai -> ingatan otomatis
       reset (batch baru mulai dari nama pertama).
 
-  Uji: python cut_uploader.py --selftest-tema  (66 cek).
+  Uji: python cut_uploader.py --selftest-tema  (67 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.
