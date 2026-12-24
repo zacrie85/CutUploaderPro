@@ -611,6 +611,12 @@ FITUR BARU V8.0 - KLIK + OCR:
       mungkin terjadi lagi; capture+gulir OCR v8.4.1 tetap jadi
       cadangan bila kotak kosong/gagal; bonus lebih cepat ~6
       detik (hemat 1 capture).
+  (o) V8.4.3 (URUTAN 20): kotak 'File name' menulis item TERFOKUS
+      dulu utk seleksi range SHIFT+panah ('(20)' bisa jadi baris
+      1, sisanya (1)-(19)). Hasil kotak kini DIURUTKAN kembali
+      dgn angka akhir nama (urutan logis folder = urutan klik)
+      bila semua nama punya angka akhir unik - '(20)' kembali ke
+      bawah; nama tanpa angka tetap apa adanya.
 
   Uji: python cut_uploader.py --selftest-tema  (74 cek).
 
