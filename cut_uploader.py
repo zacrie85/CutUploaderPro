@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.3.9  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.0  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -608,6 +608,28 @@
            dipakai utk langkah lain). Selftest +2:
            PILIHOCR_JEDA (jeda 60 dtk tidak memperlambat; uji waktu
            <4 dtk) + CAPTION_VT (total tema kini 70).
+     - v8.4.0: LAPORAN+SARAN USER (PILIH+OCR 20 file): (1) hanya
+           18 nama masuk box + 2 baris kacau '() ejunp japow' -
+           AKAR: blok 20 file tidak muat di layar -> daftar
+           menggulir saat seleksi tumbuh -> screenshot tunggal
+           hanya memuat baris terlihat + baris tertangkap saat
+           menggulir jadi kacau. PERBAIKAN (saran user 'capture
+           area itu dgn OCR'): helper BARU baca_blok_dengan_gulir
+           - capture berulang (maks 3) + GULIR KE ATAS dgn roda
+           mouse di titik klik (seleksi tidak berpindah) + GABUNG
+           urut atas->bawah (nama kembar dibuang) + FILTER baris
+           kacau (karakter aneh/kurung kosong dibuang).
+           (2) JEDA 2 MENIT 10 DETIK setelah selek 20 video - AKAR:
+           OCR blok kosong total -> baca per langkah 20 baris x
+           OCR ~6 dtk. PERBAIKAN: baca per langkah HANYA utk
+           jml <= 8; jml > 8 blok dipakai apa adanya (status
+           oranye) -> total ~10-30 dtk. (3) Box VIDEO & CAPTION
+           diperbesar: Listbox height 4/3 -> 20 (dua tab, muat
+           20 nama langsung). (4) Cache nama terpakai
+           (nama_video_terpakai) DIRESET tiap run baru di kedua
+           runner (laporan user: caption proses kedua masih
+           memakai nama proses pertama). Selftest +1: BLOK_GULIR
+           (merge 2 capture + filter kacau; total tema kini 71).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -725,7 +747,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.3.9"
+APP_VERSION = "8.4.0"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3763,7 +3785,69 @@ def baca_satu_nama_terselek(mesin):
     return [], "gagal"
 
 
-def tumbuh_dan_baca_blok(mesin, jml, jeda_baca):
+def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
+    """v8.4.0 (SARAN USER v8.3.9: 'capture area itu dengan OCR'):
+    baca nama blok seleksi dengan CAPTURE BERULANG + GULIR KE ATAS.
+
+    Latar (laporan user): jml=20 -> hanya 18 nama + 2 baris kacau
+    ('() ejunp japow') - blok 20 file tidak muat di layar sehingga
+    daftar ikut menggulir saat seleksi tumbuh; screenshot tunggal
+    hanya memuat baris yang TERLIHAT (baris yang tergulir keluar
+    hilang) dan baris yang tertangkap SAAT daftar menggulir jadi
+    kacau (huruf tercermin). Cara: capture 1 -> bila jumlah kurang,
+    gulir ke ATAS (roda mouse di titik klik - posisi baris terselek
+    TIDAK berubah), tunggu, capture lagi, GABUNG urut atas->bawah
+    (nama kembar dibuang) + buang baris kacau (karakter aneh atau
+    kurung kosong '()'). Maks 3 capture (di PC user ~6 dtk/capture
+    -> total ~10-30 dtk). Kembalikan (daftar, pas)."""
+    aneh = re.compile(r"[^A-Za-z0-9 ()\-_.&']")
+
+    def bersih_daftar(daftar):
+        hasil = []
+        for n in daftar or []:
+            n = str(n).strip()
+            if not n:
+                continue
+            if aneh.search(n) or "()" in n:
+                continue          # baris kacau OCR -> dibuang
+            hasil.append(n)
+        return list(dict.fromkeys(hasil))
+
+    def capture():
+        try:
+            return bersih_daftar(ocr_baris_terselek_dialog() or [])
+        except Exception:
+            return []
+
+    def gulir_ke_atas():
+        try:
+            if titik:
+                mesin.mouse.position = (int(titik[0]), int(titik[1]))
+                time.sleep(0.15)
+                mesin.mouse.scroll(0, 5)
+                time.sleep(0.3)
+            else:
+                time.sleep(0.3)
+        except Exception:
+            time.sleep(0.3)
+
+    time.sleep(0.5 + (0.3 if jml >= 10 else 0.0))
+    gabung = []
+    for coba in range(3):
+        if mesin.stop_event.is_set():
+            break
+        daftar = capture()
+        if daftar:
+            # capture terbaru paling ATAS -> didepan urutan
+            gabung = list(dict.fromkeys(daftar + gabung))
+        if len(gabung) >= jml:
+            break
+        if coba < 2:
+            gulir_ke_atas()
+    return gabung, len(gabung) == jml
+
+
+def tumbuh_dan_baca_blok(mesin, titik, jml, jeda_baca):
     """v8.3.7: JALAN CEPAT - tumbuhkan blok seleksi PENUH (SHIFT+
     panah bawah (jml-1) kali, TANPA OCR di antaranya, ~0.15 detik
     per tekanan) lalu OCR blok SEKALI di akhir. Latar: video user
@@ -3791,22 +3875,11 @@ def tumbuh_dan_baca_blok(mesin, jml, jeda_baca):
             time.sleep(max(0.12, min(jeda_baca * 0.3, 0.5)))
     except Exception:
         return None
-    time.sleep(0.35)
-    terbaik = []
-    for coba in range(3):
-        if mesin.stop_event.is_set():
-            break
-        try:
-            blok = ocr_baris_terselek_dialog() or []
-        except Exception:
-            blok = []
-        if len(blok) == jml:
-            return blok, True
-        if len(blok) > len(terbaik):
-            terbaik = list(blok)
-        time.sleep(0.3)
-    if terbaik:
-        return terbaik, False
+    # v8.4.0: capture + GULIR-merge menggantikan capture tunggal
+    # (baris tergulir keluar tidak hilang lagi; baris kacau dibuang)
+    hasil = baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca)
+    if hasil and hasil[0]:
+        return hasil
     return None
 
 
@@ -3916,7 +3989,7 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     if jml > 1:
         mesin._set_status("PILIH+OCR: menumbuhkan blok {} video "
                           "(SHIFT+panah cepat)...".format(jml), C_BLUE)
-        cepat = tumbuh_dan_baca_blok(mesin, jml, jeda_baca)
+        cepat = tumbuh_dan_baca_blok(mesin, titik, jml, jeda_baca)
         if cepat:
             blok_cepat, pas = cepat
             nama_baru = list(blok_cepat)
@@ -3932,8 +4005,11 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
                                   "TIDAK memilih ulang (bila kurang: "
                                   "periksa jeda/tema dialog).".format(
                                       len(blok_cepat), jml), C_ORANGE)
-    if not cepat_ok and jml > 1:
-        # OCR kosong total -> kembali ke seleksi TUNGGAL (video 1)
+    if not cepat_ok and 1 < jml <= 8:
+        # OCR kosong total -> kembali ke seleksi TUNGGAL (video 1).
+        # v8.4.0: hanya utk jml <= 8 - jml besar x OCR ~6 dtk/baris
+        # = ~2 menit (laporan user: 20 video = 2m10s); utk jml > 8
+        # blok dipakai apa adanya (status oranye) - total ~10-30 dtk.
         try:
             for _ in range(jml - 1):
                 if mesin.stop_event.is_set():
@@ -5399,7 +5475,7 @@ class CutMotionsTab(PerekamAksiMixin):
         f_daftar.pack(fill="x", pady=(0, 3))
         self.lb_video = tk.Listbox(
             f_daftar, bg=C_PANEL, fg=C_TEXT, font=F_MONO,
-            relief="solid", bd=1, height=4, exportselection=False,
+            relief="solid", bd=1, height=20, exportselection=False,
             selectmode="extended", activestyle="none")
         self.lb_video.pack(side="left", fill="both", expand=True)
         vsb_v = ttk.Scrollbar(f_daftar, orient="vertical",
@@ -8447,6 +8523,10 @@ class CutMotionsTab(PerekamAksiMixin):
         # bisa melewati PILIH+OCR & membuat caption video pertama
         # kosong - laporan user v8.3.8).
         self.pilih_ocr_titik_terakhir = None
+        # v8.4.0: cache nama terpakai DIRESET tiap run baru (laporan
+        # user: caption proses kedua masih memakai nama proses
+        # pertama) - tiap F6 mulai dari nama pertama box lagi.
+        self.nama_video_terpakai = set()
         # v7.3: pasang URUTAN CAPTION utk mesin (dari snapshot tab ini)
         set_urutan_caption(bool(snap.get("caption_video_dulu")))
         # v5.9: validasi PER KOLOM - pesan error menunjuk kolom yang
@@ -10401,7 +10481,7 @@ class StudioMakroTab(PerekamAksiMixin):
         f_daftar.pack(fill="x", pady=(0, 3))
         self.lb_video = tk.Listbox(
             f_daftar, bg=C_PANEL, fg=C_TEXT, font=F_MONO,
-            relief="solid", bd=1, height=3, exportselection=False,
+            relief="solid", bd=1, height=20, exportselection=False,
             selectmode="extended", activestyle="none")
         self.lb_video.pack(side="left", fill="both", expand=True)
         vsb_v = ttk.Scrollbar(f_daftar, orient="vertical",
@@ -12662,6 +12742,10 @@ class StudioMakroTab(PerekamAksiMixin):
         # titik sama & dialog masih terbuka dilewati) - tiap run
         # baru boleh memilih ulang dari awal.
         self.pilih_ocr_titik_terakhir = None
+        # v8.4.0: cache nama terpakai DIRESET tiap run baru (laporan
+        # user: caption proses kedua masih memakai nama proses
+        # pertama) - tiap F6 mulai dari nama pertama box lagi.
+        self.nama_video_terpakai = set()
         # ---- validasi blok ULANGI ----
         buka = 0
         for l in self.langkah:
@@ -14951,25 +15035,46 @@ def main():
 
             globals()["ocr_baris_terselek_dialog"] = ocr_blok_stub
             m_sk = MesinCepat()
-            has_sk = tumbuh_dan_baca_blok(m_sk, 3, 0.5)
-            has_kurang = tumbuh_dan_baca_blok(m_sk, 4, 0.5)
+            has_sk = tumbuh_dan_baca_blok(m_sk, None, 3, 0.5)
+            has_kurang = tumbuh_dan_baca_blok(m_sk, None, 4, 0.5)
             isi_stub[:] = []
-            jml_kosong = tumbuh_dan_baca_blok(m_sk, 5, 0.5)
+            jml_kosong = tumbuh_dan_baca_blok(m_sk, None, 5, 0.5)
             cek.append(("PILIHOCR_SEKALI",
                         has_sk == (["a (1)", "a (2)", "a (3)"], True)
                         and has_kurang
                         == (["a (1)", "a (2)", "a (3)"], False)
                         and jml_kosong is None
                         and hitung_sk[0] == 7
-                        and tumbuh_dan_baca_blok(m_sk, 1, 0.5) is None
+                        and tumbuh_dan_baca_blok(m_sk, None, 1,
+                                                  0.5) is None
                         and hitung_sk[0] == 7))
             # v8.3.9: kolom JEDA besar (60) TIDAK memperlambat -
             # tekanan dibatasi 0.5 dtk (dulu 60*0.3=18 dtk/tekanan!)
             isi_stub[:] = ["b (1)", "b (2)", "b (3)"]
             _t0 = time.time()
-            tumbuh_dan_baca_blok(m_sk, 3, 60.0)
+            tumbuh_dan_baca_blok(m_sk, None, 3, 60.0)
             _dur_sk = time.time() - _t0
             cek.append(("PILIHOCR_JEDA", _dur_sk < 4.0 and _dur_sk > 0.5))
+            # v8.4.0: capture+gulir merge + buang baris kacau
+            # ('() ejunp japow' / '(61) e!unp apow' - laporan user)
+            urut_cap = [["model (7)", "model (8)"], ["model (6)"]]
+            hit_cap = [0]
+
+            def cap_stub():
+                hit_cap[0] += 1
+                return list(urut_cap[min(hit_cap[0] - 1,
+                                         len(urut_cap) - 1)])
+
+            globals()["ocr_baris_terselek_dialog"] = cap_stub
+            b_cap = baca_blok_dengan_gulir(MesinCepat(), None, 3, 0.1)
+            globals()["ocr_baris_terselek_dialog"] = lambda: [
+                "() ejunp japow", "model (9)", "(61) e!unp apow"]
+            b_bersih = baca_blok_dengan_gulir(MesinCepat(), None, 1,
+                                              0.1)
+            cek.append(("BLOK_GULIR",
+                        b_cap == (["model (6)", "model (7)",
+                                   "model (8)"], True)
+                        and b_bersih == (["model (9)"], True)))
             # v8.3.9: caption sumber terakhir - video_terpilih
             class MesinVT:
                 pass
