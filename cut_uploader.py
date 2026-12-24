@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.4.0  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.1  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -630,6 +630,22 @@
            runner (laporan user: caption proses kedua masih
            memakai nama proses pertama). Selftest +1: BLOK_GULIR
            (merge 2 capture + filter kacau; total tema kini 71).
+     - v8.4.1: LAPORAN USER (gambar box 20 video): masih ada teks
+           tidak sesuai - baris 15 'model BAGUS dunia (15)  model
+           BAGUS dunia a (' = DUA baris menyatu ((16) hilang!),
+           baris 19 'S dunia( (20)' = baris terpotong setengah
+           ((20) ganda), baris 6 '( (6)' = kurung ganda. AKAR:
+           baris SETENGAH terlihat di tepi viewport saat capture
+           (jahitan gulir) dibaca Tesseract sbg baris gabungan/
+           fragmen - makin rawan bila nama panjang. PERBAIKAN di
+           bersih_daftar: (a) baris gabungan dipecah di jarak 2+
+           spasi; (b) fragmen dibuang bila berakhir '(' / ada
+           '()' / '(' menempel huruf / '(' berdempet '(' / baris
+           (c) potongan truncat-kanan (prefix nama lain, >=8 huruf,
+           tak berakhir angka - 'model 1' vs 'model 12' aman)
+           dibuang. Baris yang dibuang umumnya terbaca utuh di
+           capture gulir berikutnya -> merge mengisi. Selftest +1:
+           BLOK_BERSIH2 (artefak ASLI user; total tema kini 72).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -747,7 +763,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.4.0"
+APP_VERSION = "8.4.1"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3802,15 +3818,40 @@ def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
     -> total ~10-30 dtk). Kembalikan (daftar, pas)."""
     aneh = re.compile(r"[^A-Za-z0-9 ()\-_.&']")
 
+    def buang_prefix_ganda(daftar):
+        """v8.4.1: buang potongan-awal nama truncat (mis. 'model
+        BAGUS duni' dari 'model BAGUS dunia (15)') - hanya bila
+        potongan >= 8 huruf & TIDAK berakhir angka supaya nama
+        sah seperti 'model 1' vs 'model 12' tetap aman."""
+        buang = set()
+        for x in daftar:
+            if len(x) >= 8 and not x[-1:].isdigit():
+                for y in daftar:
+                    if y != x and y.startswith(x):
+                        buang.add(x)
+                        break
+        return [n for n in daftar if n not in buang]
+
     def bersih_daftar(daftar):
         hasil = []
-        for n in daftar or []:
-            n = str(n).strip()
-            if not n:
-                continue
-            if aneh.search(n) or "()" in n:
-                continue          # baris kacau OCR -> dibuang
-            hasil.append(n)
+        for n0 in daftar or []:
+            # v8.4.1: baris GABUNGAN 2 nama (laporan user: 'model
+            # BAGUS dunia (15)  model BAGUS dunia a (' - (16)
+            # hilang) -> pecah di jarak 2+ spasi
+            for n in re.split(r"\s{2,}", str(n0).strip()):
+                n = n.strip()
+                if not n:
+                    continue
+                if aneh.search(n) or "()" in n:
+                    continue      # baris kacau OCR -> dibuang
+                # v8.4.1: baris TERPOTONG/SETENGAH di jahitan gulir
+                # (laporan user: 'S dunia( (20)', '( (6)') -> buang:
+                # '(' menempel huruf atau '(' berdempet '('
+                if re.search(r"\w\(", n) \
+                        or re.search(r"\(\s*\(", n) \
+                        or re.search(r"\(\s*$", n):
+                    continue
+                hasil.append(n)
         return list(dict.fromkeys(hasil))
 
     def capture():
@@ -3844,6 +3885,7 @@ def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
             break
         if coba < 2:
             gulir_ke_atas()
+    gabung = buang_prefix_ganda(gabung)
     return gabung, len(gabung) == jml
 
 
@@ -15075,6 +15117,19 @@ def main():
                         b_cap == (["model (6)", "model (7)",
                                    "model (8)"], True)
                         and b_bersih == (["model (9)"], True)))
+            # v8.4.1: artefak ASLI laporan user (baris 15 gabung,
+            # 'S dunia( (20)' terpotong, '( (6)' kurung ganda,
+            # potongan truncat) -> semuanya dibuang/dipecah benar
+            globals()["ocr_baris_terselek_dialog"] = lambda: [
+                "model BAGUS dunia (15)  model BAGUS dunia a (",
+                "S dunia( (20)", "model BAGUS dunia ( (6)",
+                "model BAGUS dunia (20)", "model BAGUS duni"]
+            b_art = baca_blok_dengan_gulir(MesinCepat(), None, 2,
+                                           0.1)
+            cek.append(("BLOK_BERSIH2",
+                        b_art == (["model BAGUS dunia (15)",
+                                   "model BAGUS dunia (20)"],
+                                  True)))
             # v8.3.9: caption sumber terakhir - video_terpilih
             class MesinVT:
                 pass
