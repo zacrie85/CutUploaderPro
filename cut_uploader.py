@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.4.1  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.2  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -646,6 +646,23 @@
            dibuang. Baris yang dibuang umumnya terbaca utuh di
            capture gulir berikutnya -> merge mengisi. Selftest +1:
            BLOK_BERSIH2 (artefak ASLI user; total tema kini 72).
+     - v8.4.2: LAPORAN USER (gambar ke-2, nama lebih panjang
+           'ZZZmodel BAGUS dunia (N)'): MASIH error di nomer 16-19
+           - baris 15 lagi-lagi menyatu '(15) ZZZmodel BAGUSduni'
+           ((16) hilang) dan baris 19 lagi-lagi terpotong kiri
+           'BAGUS dunia (20)'. AKAR: fragmen seperti itu SAH secara
+           karakter sehingga tidak mungkin dibedakan dari nama
+           sah oleh aturan teks - artefak berasal dari OCR baris
+           terselek di jahitan gulir. SOLUSI RADIKAL: SUMBER
+           PERTAMA nama blok = KOTAK 'FILE NAME' DIALOG
+           (baca_teks_kotak_dialog v8.3.6) - dialog Windows
+           menulis SEMUA nama terselek sbg "a.mp4" "b.mp4" ...
+           urut pilihan, PERSIS & TANPA OCR; diurai dgn
+           urai_nama_dialog (v7.9, format kutip) + ekstensi
+           dibuang; bila kosong/gagal -> capture+gulir OCR
+           v8.4.1 tetap jadi cadangan. Bonus: hemat ~1 capture
+           OCR (~6 dtk). Selftest +1: BLOK_KOTAK (kotak terbaca
+           -> OCR tidak dipanggil; total tema kini 73).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -763,7 +780,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.4.1"
+APP_VERSION = "8.4.2"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3872,6 +3889,24 @@ def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
         except Exception:
             time.sleep(0.3)
 
+    # v8.4.2: SUMBER PERTAMA = kotak 'File name' dialog - teks
+    # PERSIS semua nama terselek (multi-seleksi ditulis dialog sbg
+    # "a.mp4" "b.mp4" ... urut pilihan) TANPA OCR -> artefak OCR
+    # (baris menyatu/terpotong di jahitan gulir - laporan user 2x
+    # di baris 15-19) hilang di sumbernya. Kotak kosong/gagal ->
+    # capture+gulir OCR seperti sebelumnya (cadangan).
+    time.sleep(0.3)
+    try:
+        dari_kotak = []
+        for p in urai_nama_dialog(baca_teks_kotak_dialog() or ""):
+            nm = buang_ekstensi_akhir(p) or p
+            if nm:
+                dari_kotak.append(nm)
+    except Exception:
+        dari_kotak = []
+    dari_kotak = list(dict.fromkeys(dari_kotak))
+    if dari_kotak:
+        return dari_kotak, len(dari_kotak) == jml
     time.sleep(0.5 + (0.3 if jml >= 10 else 0.0))
     gabung = []
     for coba in range(3):
@@ -15130,6 +15165,24 @@ def main():
                         b_art == (["model BAGUS dunia (15)",
                                    "model BAGUS dunia (20)"],
                                   True)))
+            # v8.4.2: sumber pertama = kotak File name (teks PERSIS
+            # "a.mp4" "b.mp4" urut pilihan, TANPA OCR - OCR tidak
+            # boleh dipanggil bila kotak terbaca)
+            globals()["baca_teks_kotak_dialog"] = lambda: (
+                '"C:/v/ZZZ a (15).mp4" "C:/v/ZZZ a (16).mp4"')
+            hit_kotak = [0]
+
+            def kos_stub():
+                hit_kotak[0] += 1
+                return []
+
+            globals()["ocr_baris_terselek_dialog"] = kos_stub
+            b_kotak = baca_blok_dengan_gulir(MesinCepat(), None, 2,
+                                             0.1)
+            cek.append(("BLOK_KOTAK",
+                        b_kotak == (["ZZZ a (15)", "ZZZ a (16)"],
+                                    True)
+                        and hit_kotak[0] == 0))
             # v8.3.9: caption sumber terakhir - video_terpilih
             class MesinVT:
                 pass

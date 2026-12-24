@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.4.1 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.4.2 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -603,8 +603,16 @@ FITUR BARU V8.0 - KLIK + OCR:
       akhir - 'model 1' vs 'model 12' tetap aman); baris yang
       dibuang umumnya terbaca utuh di capture gulir berikutnya dan
       mengisi nama yang hilang.
+  (n) V8.4.2 (SOLUSI RADIKAL baris 15-19): sumber PERTAMA nama
+      blok = kotak 'File name' dialog - dialog Windows menulis
+      SEMUA nama terselek sbg "a.mp4" "b.mp4" ... urut pilihan,
+      PERSIS & TANPA OCR (diurai urai_nama_dialog + ekstensi
+      dibuang) -> baris menyatu/terpotong di jahitan gulir tidak
+      mungkin terjadi lagi; capture+gulir OCR v8.4.1 tetap jadi
+      cadangan bila kotak kosong/gagal; bonus lebih cepat ~6
+      detik (hemat 1 capture).
 
-  Uji: python cut_uploader.py --selftest-tema  (72 cek).
+  Uji: python cut_uploader.py --selftest-tema  (73 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.
