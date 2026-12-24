@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.4.2  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.3  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -663,6 +663,20 @@
            v8.4.1 tetap jadi cadangan. Bonus: hemat ~1 capture
            OCR (~6 dtk). Selftest +1: BLOK_KOTAK (kotak terbaca
            -> OCR tidak dipanggil; total tema kini 73).
+     - v8.4.3: LAPORAN USER (gambar): semua nama kini bersih
+           (v8.4.2 berhasil) TAPI urutannya salah - '(20)' jadi
+           baris 1, sisanya (1)-(19). AKAR: kotak 'File name'
+           dialog menulis item TERFOKUS dulu utk seleksi range
+           SHIFT+panah (fokus berakhir di video terakhir), baru
+           sisanya urut indeks. PERBAIKAN: helper baru
+           urut_dari_angka_akhir - hasil kotak diurutkan kembali
+           dgn ANGKA AKHIR nama (urutan logis folder = urutan
+           klik) bila SEMUA nama punya angka akhir unik ('x (2)'
+           sebelum 'x (10)'); bila tidak semua bernomor, urutan
+           kotak dipakai apa adanya. Jalur OCR cadangan tidak
+           disentuh (urutannya sudah visual). Selftest +1:
+           BLOK_URUT ((20) kembali ke bawah + tanpa-angka utuh;
+           total tema kini 74).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -780,7 +794,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.4.2"
+APP_VERSION = "8.4.3"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3818,6 +3832,24 @@ def baca_satu_nama_terselek(mesin):
     return [], "gagal"
 
 
+def urut_dari_angka_akhir(daftar):
+    """v8.4.3: urutkan daftar nama sesuai ANGKA AKHIRnya ('x (2)'
+    sebelum 'x (10)' - urutan logis folder = urutan klik). Kotak
+    'File name' dialog menulis item TERFOKUS dulu utk seleksi
+    range SHIFT+panah (laporan user v8.4.2: '(20)' jadi baris 1,
+    sisanya (1)-(19)). Kembalikan None bila tidak semua nama
+    punya angka akhir unik -> urutan kotak dipakai apa adanya."""
+    pasangan = []
+    for n in daftar:
+        a = angka_akhir_video(n)
+        if a == "":
+            return None
+        pasangan.append((int(a), n))
+    if len({p[0] for p in pasangan}) != len(pasangan):
+        return None
+    return [n for _, n in sorted(pasangan, key=lambda p: p[0])]
+
+
 def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
     """v8.4.0 (SARAN USER v8.3.9: 'capture area itu dengan OCR'):
     baca nama blok seleksi dengan CAPTURE BERULANG + GULIR KE ATAS.
@@ -3906,6 +3938,14 @@ def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
         dari_kotak = []
     dari_kotak = list(dict.fromkeys(dari_kotak))
     if dari_kotak:
+        # v8.4.3: kotak menulis item TERFOKUS dulu utk seleksi
+        # range SHIFT+panah (laporan user: '(20)' jadi baris 1,
+        # sisanya (1)-(19)) -> urutkan kembali dgn ANGKA AKHIR
+        # (urutan logis folder = urutan klik) bila semua nama
+        # punya angka akhir unik; selain itu apa adanya.
+        terurut = urut_dari_angka_akhir(dari_kotak)
+        if terurut:
+            return terurut, len(terurut) == jml
         return dari_kotak, len(dari_kotak) == jml
     time.sleep(0.5 + (0.3 if jml >= 10 else 0.0))
     gabung = []
@@ -15183,6 +15223,22 @@ def main():
                         b_kotak == (["ZZZ a (15)", "ZZZ a (16)"],
                                     True)
                         and hit_kotak[0] == 0))
+            # v8.4.3: kotak urut fokus-dulu -> urutkan dgn angka
+            # akhir ((20) kembali ke bawah - laporan user); nama
+            # tanpa angka tetap apa adanya
+            globals()["baca_teks_kotak_dialog"] = lambda: (
+                '"C:/v/ZZZ (20).mp4" "C:/v/ZZZ (1).mp4" '
+                '"C:/v/ZZZ (2).mp4"')
+            b_urut = baca_blok_dengan_gulir(MesinCepat(), None, 3,
+                                            0.1)
+            globals()["baca_teks_kotak_dialog"] = lambda: (
+                '"C:/v/alpha.mp4" "C:/v/beta.mp4"')
+            b_utuh = baca_blok_dengan_gulir(MesinCepat(), None, 2,
+                                            0.1)
+            cek.append(("BLOK_URUT",
+                        b_urut == (["ZZZ (1)", "ZZZ (2)",
+                                    "ZZZ (20)"], True)
+                        and b_utuh == (["alpha", "beta"], True)))
             # v8.3.9: caption sumber terakhir - video_terpilih
             class MesinVT:
                 pass
