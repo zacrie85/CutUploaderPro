@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.4.3  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.4  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -677,6 +677,18 @@
            disentuh (urutannya sudah visual). Selftest +1:
            BLOK_URUT ((20) kembali ke bawah + tanpa-angka utuh;
            total tema kini 74).
+     - v8.4.4: PERMINTAAN USER: opsi ISI VIDEO & CAPTION BARU
+           'Nama video + Caption 1 + Caption 2' - urutan dibalik
+           dari 'Caption 1 + Nama video + Caption 2': nama video
+           DI DEPAN, lalu CAPTION 1 ({angka} tetap diganti angka
+           akhir nama video, boleh berkali-kali), lalu CAPTION 2
+           (mis. 'model dunia - EP 3 | Episode 3 #tag'). Semua
+           sumber nama (daftar/OCR/kotak File name) & aturan lepas
+           nama tetap sama; pratinjau kolom PARAMETER & jendela
+           bantuan ikut mencantumkan opsi baru. bangun_caption3
+           dapat parameter nama_dulu (default False -> perilaku
+           lama persis sama). Selftest +1: CAPTION3_DULU (total
+           tema kini 75).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -794,7 +806,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.4.3"
+APP_VERSION = "8.4.4"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -1859,10 +1871,14 @@ SUMBER_DATA_OPSI = ("Otomatis (Studio dulu, CutMotions kalau kosong)",
 #       user: 'EP {angka} | Episode {angka}' + 'putri kerajaan (3)'
 #       + '#alamgaib #snackfamily #Drama' -> 'EP 3 | Episode 3 -
 #       putri kerajaan #alamgaib #snackfamily #Drama'.
+# v8.4.4: 'Nama video + Caption 1 + Caption 2' - urutan dibalik
+# (permintaan user): nama video di depan, lalu CAPTION 1 ({angka}),
+# lalu CAPTION 2 - angka tetap dibaca dari akhir nama video.
 ISI_VIDEO_OPSI = ("Jumlah video",
                   "Caption dasar + nama video",
                   "Nama video + caption dasar",
                   "Caption 1 + Nama video + Caption 2",
+                  "Nama video + Caption 1 + Caption 2",
                   "Nama video saja",
                   "Teks sendiri + placeholder")
 
@@ -2375,7 +2391,8 @@ def studio_detail_teks(l):
             if len(t) > 26:
                 t = t[:26] + "..."
             teks = "{} | teks: {}".format(pos_t, t or "(kosong)")
-        elif isi == "Caption 1 + Nama video + Caption 2":
+        elif isi in ("Caption 1 + Nama video + Caption 2",
+                     "Nama video + Caption 1 + Caption 2"):
             # v7.8: pratinjau CAPTION 1 & CAPTION 2 di kolom PARAMETER
             c1 = str(l.get("cap1") or "")
             if len(c1) > 20:
@@ -2718,7 +2735,11 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
                 teks = compose_caption(caption, nm, video_dulu=True)
             else:
                 teks = (caption or "").strip()
-        elif isi == "Caption 1 + Nama video + Caption 2":
+        elif isi in ("Caption 1 + Nama video + Caption 2",
+                     "Nama video + Caption 1 + Caption 2"):
+            # v8.4.4: opsi 'Nama video + Caption 1 + Caption 2' =
+            # urutan dibalik (nama di depan) - logika sumber nama
+            # & angka PERSIS sama, hanya urutan penyusunan beda.
             # v7.8: CAPTION 1 (template {angka}) - NAMA VIDEO (tanpa
             # angka akhir) - CAPTION 2. Angka di AKHIR nama video
             # ('putri kerajaan (3)' -> '3') dipakai di {angka} pada
@@ -2769,7 +2790,10 @@ def studio_jalankan_langkah(mesin, l, idx=0, videos=None, caption="",
             angka = angka_akhir_video(nm) if nm else ""
             nm_tampil = nama_tanpa_angka_akhir(nm) if nm else ""
             teks = bangun_caption3(l.get("cap1"), l.get("cap2"),
-                                   nm_tampil, angka)
+                                   nm_tampil, angka,
+                                   nama_dulu=(isi == "Nama video "
+                                              "+ Caption 1 + "
+                                              "Caption 2"))
             if not nm:
                 mesin._set_status(
                     "Nama video TIDAK ADA: daftar video & kartu VIDEO & "
@@ -3055,7 +3079,7 @@ def nama_tanpa_angka_akhir(nama):
     return bersih.strip(" -_. ").strip()
 
 
-def bangun_caption3(cap1, cap2, nama, angka):
+def bangun_caption3(cap1, cap2, nama, angka, nama_dulu=False):
     """v7.8: susun 'Caption 1 + Nama video + Caption 2'.
 
     cap1  : template CAPTION 1; {angka} diganti angka akhir nama
@@ -3069,13 +3093,20 @@ def bangun_caption3(cap1, cap2, nama, angka):
     dilewati, spasi ganda dirapatkan. Contoh user: 'EP {angka} |
     Episode {angka}' + 'putri kerajaan' + '#alamgaib #snackfamily
     #Drama' + angka '3' -> 'EP 3 | Episode 3 - putri kerajaan
-    #alamgaib #snackfamily #Drama'."""
+    #alamgaib #snackfamily #Drama'.
+
+    v8.4.4: nama_dulu=True -> 'NAMA VIDEO - CAPTION 1 CAPTION 2'
+    (opsi 'Nama video + Caption 1 + Caption 2' - permintaan user)."""
     cap1 = re.sub(r"\s{2,}", " ", str(cap1 or "").replace(
         "{angka}", str(angka or ""))).strip()
     cap1 = cap1.strip(" -|").strip()
     nama = str(nama or "").strip()
     cap2 = re.sub(r"\s{2,}", " ", str(cap2 or "")).strip()
-    if cap1 and nama:
+    if nama_dulu:
+        # v8.4.4: nama video DI DEPAN - 'model dunia - EP 3 | Episode 3'
+        hasil = ("{} - {}".format(nama, cap1) if nama and cap1
+                 else nama or cap1)
+    elif cap1 and nama:
         hasil = "{} - {}".format(cap1, nama)
     else:
         hasil = cap1 or nama
@@ -6664,7 +6695,10 @@ class CutMotionsTab(PerekamAksiMixin):
                           "walau kartu pilih urutan lain).  Nama video "
                           "saja = mis. 'melati'.  Caption 1 + Nama "
                           "video + Caption 2 (v7.8) = isi kolom "
-                          "CAPTION 1 & CAPTION 2 di bawah.",
+                          "CAPTION 1 & CAPTION 2 di bawah.  Nama "
+                          "video + Caption 1 + Caption 2 (v8.4.4) = "
+                          "sama tapi nama video DI DEPAN (mis. "
+                          "'model - EP 1 | Episode 1 #tag').",
                      bg=C_BG, fg=C_BLUE, font=F_XS, anchor="w",
                      wraplength=860, justify="left").pack(fill="x")
             # v7.8: CAPTION 1 ({angka}) - nama video - CAPTION 2
@@ -15239,6 +15273,17 @@ def main():
                         b_urut == (["ZZZ (1)", "ZZZ (2)",
                                     "ZZZ (20)"], True)
                         and b_utuh == (["alpha", "beta"], True)))
+            # v8.4.4: opsi 'Nama video + Caption 1 + Caption 2'
+            cek.append(("CAPTION3_DULU",
+                        bangun_caption3("EP {angka} | Episode {angka}",
+                                        "#tag", "model dunia", "3",
+                                        nama_dulu=True)
+                        == "model dunia - EP 3 | Episode 3 #tag"
+                        and "Nama video + Caption 1 + Caption 2"
+                        in ISI_VIDEO_OPSI
+                        and bangun_caption3("EP {angka}", "#tag",
+                                            "model", "3")
+                        == "EP 3 - model #tag"))
             # v8.3.9: caption sumber terakhir - video_terpilih
             class MesinVT:
                 pass

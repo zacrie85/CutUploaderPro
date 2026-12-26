@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.4.3 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.4.4 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -617,8 +617,16 @@ FITUR BARU V8.0 - KLIK + OCR:
       dgn angka akhir nama (urutan logis folder = urutan klik)
       bila semua nama punya angka akhir unik - '(20)' kembali ke
       bawah; nama tanpa angka tetap apa adanya.
+  (p) V8.4.4 (PERMINTAAN USER): opsi ISI VIDEO & CAPTION BARU
+      'Nama video + Caption 1 + Caption 2' - urutan dibalik dari
+      'Caption 1 + Nama video + Caption 2': nama video DI DEPAN,
+      lalu CAPTION 1 ({angka} tetap diganti angka akhir nama
+      video, boleh berkali-kali), lalu CAPTION 2 - mis. 'model
+      dunia - EP 3 | Episode 3 #tag'. Semua sumber nama & aturan
+      lepas nama tetap sama; pratinjau PARAMETER & jendela
+      bantuan ikut mencantumkan opsi baru.
 
-  Uji: python cut_uploader.py --selftest-tema  (74 cek).
+  Uji: python cut_uploader.py --selftest-tema  (75 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.
