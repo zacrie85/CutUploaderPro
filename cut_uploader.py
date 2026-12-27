@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.4.5  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.6  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -707,6 +707,25 @@
            Bonus: putaran berikutnya (dialog baru) tidak berisiko
            terlewati penanda basi. Selftest +1: PILIHOCR_SESI
            (total tema kini 76).
+     - v8.4.6: LAPORAN USER (teks): urutan box VIDEO & CAPTION
+           kacau saat seleksi klik+ocr mencakup BEBERAPA kelompok
+           nama dgn penomoran beda - masuk 'Gila! ... 1-17' dulu
+           lalu 'demi dendam ... 61-63', harusnya 'demi dendam'
+           dulu (urutan dialog). AKAR: perbaikan urutan v8.4.3
+           memakai ANGKA AKHIR nama - utk kelompok beda seri,
+           urut angka (1-17 < 61-63) TIDAK sama dgn urutan dialog
+           (urutan folder: 'demi...' < 'Gila...'). PERBAIKAN:
+           helper baru urut_alami_explorer - hasil kotak File
+           name diurutkan dgn urutan ALAMI ala Windows Explorer
+           (StrCmpLogicalW): huruf tanpa peduli besar/kecil,
+           deret angka dibandingkan NUMERIK ('(2)' sebelum
+           '(10)', 'palsu 9' sebelum 'palsu 10') = persis urutan
+           folder = urutan klik, berlaku utk satu maupun banyak
+           kelompok nama; kasus v8.4.3 ('(20)' di atas) tetap
+           terbeneri. urut_dari_angka_akhir digantikan (tidak
+           dipakai lagi). Catatan: benar selama dialog diurutkan
+           by NAME (bawaan Windows). Selftest +1: BLOK_URUT2
+           (2 kelompok nama - laporan user; total tema kini 77).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -824,7 +843,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.4.5"
+APP_VERSION = "8.4.6"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -3881,22 +3900,26 @@ def baca_satu_nama_terselek(mesin):
     return [], "gagal"
 
 
-def urut_dari_angka_akhir(daftar):
-    """v8.4.3: urutkan daftar nama sesuai ANGKA AKHIRnya ('x (2)'
-    sebelum 'x (10)' - urutan logis folder = urutan klik). Kotak
-    'File name' dialog menulis item TERFOKUS dulu utk seleksi
-    range SHIFT+panah (laporan user v8.4.2: '(20)' jadi baris 1,
-    sisanya (1)-(19)). Kembalikan None bila tidak semua nama
-    punya angka akhir unik -> urutan kotak dipakai apa adanya."""
-    pasangan = []
-    for n in daftar:
-        a = angka_akhir_video(n)
-        if a == "":
-            return None
-        pasangan.append((int(a), n))
-    if len({p[0] for p in pasangan}) != len(pasangan):
-        return None
-    return [n for _, n in sorted(pasangan, key=lambda p: p[0])]
+def urut_alami_explorer(daftar):
+    """v8.4.6: urutkan daftar nama dgn urutan ALAMI ala Windows
+    Explorer (StrCmpLogicalW): huruf tanpa peduli besar/kecil,
+    deret angka dibandingkan NUMERIK ('(2)' sebelum '(10)',
+    'palsu 9' sebelum 'palsu 10').
+
+    Kotak 'File name' dialog menulis item TERFOKUS dulu utk
+    seleksi range SHIFT+panah (laporan user v8.4.2: '(20)' jadi
+    baris 1). v8.4.3 mengurutkan dgn ANGKA AKHIR nama - MELESET
+    saat seleksi mencakup BEBERAPA kelompok nama dengan
+    penomoran beda (laporan user v8.4.5: 'demi dendam ... 61-63'
+    berada DI ATAS 'Gila! ... 1-17' di dialog, tapi urut angka
+    menaruh 1-17 dulu karena 1 < 61). Urutan alami = urutan
+    folder = urutan klik; berlaku utk satu maupun banyak
+    kelompok nama (benar selama dialog diurutkan by NAME -
+    bawaan Windows)."""
+    def kunci(s):
+        return [(0, int(p)) if p.isdigit() else (1, p.lower())
+                for p in re.split(r"(\d+)", str(s or ""))]
+    return sorted(daftar, key=kunci)
 
 
 def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
@@ -3987,15 +4010,18 @@ def baca_blok_dengan_gulir(mesin, titik, jml, jeda_baca):
         dari_kotak = []
     dari_kotak = list(dict.fromkeys(dari_kotak))
     if dari_kotak:
-        # v8.4.3: kotak menulis item TERFOKUS dulu utk seleksi
-        # range SHIFT+panah (laporan user: '(20)' jadi baris 1,
-        # sisanya (1)-(19)) -> urutkan kembali dgn ANGKA AKHIR
-        # (urutan logis folder = urutan klik) bila semua nama
-        # punya angka akhir unik; selain itu apa adanya.
-        terurut = urut_dari_angka_akhir(dari_kotak)
-        if terurut:
-            return terurut, len(terurut) == jml
-        return dari_kotak, len(dari_kotak) == jml
+        # v8.4.6: kotak menulis item TERFOKUS dulu utk seleksi
+        # range SHIFT+panah (laporan user v8.4.2: '(20)' jadi
+        # baris 1) -> urutkan kembali dgn urutan ALAMI ala
+        # Windows Explorer (huruf tanpa peduli besar/kecil,
+        # deret angka NUMERIK) = urutan folder = urutan klik.
+        # v8.4.3 memakai ANGKA AKHIR - meleset saat seleksi
+        # mencakup BEBERAPA kelompok nama dgn penomoran beda
+        # (laporan user: 'demi dendam ... 61-63' DI ATAS
+        # 'Gila! ... 1-17' di dialog, tapi urut angka menaruh
+        # 1-17 dulu karena 1 < 61).
+        terurut = urut_alami_explorer(dari_kotak)
+        return terurut, len(terurut) == jml
     time.sleep(0.5 + (0.3 if jml >= 10 else 0.0))
     gabung = []
     for coba in range(3):
@@ -15320,6 +15346,18 @@ def main():
                         b_urut == (["ZZZ (1)", "ZZZ (2)",
                                     "ZZZ (20)"], True)
                         and b_utuh == (["alpha", "beta"], True)))
+            # v8.4.6: urutan alami Explorer utk BEBERAPA kelompok
+            # nama (demi 61-63 di atas Gila 1-10 - laporan user)
+            globals()["baca_teks_kotak_dialog"] = lambda: (
+                '"C:/v/Gila 2.mp4" "C:/v/Gila 10.mp4" '
+                '"C:/v/demi 62.mp4" "C:/v/Gila 1.mp4" '
+                '"C:/v/demi 61.mp4"')
+            b_campur = baca_blok_dengan_gulir(MesinCepat(), None,
+                                              5, 0.1)
+            cek.append(("BLOK_URUT2",
+                        b_campur == (["demi 61", "demi 62",
+                                      "Gila 1", "Gila 2",
+                                      "Gila 10"], True)))
             # v8.4.4: opsi 'Nama video + Caption 1 + Caption 2'
             # v8.4.5: sesi dialog dibedakan dgn handle jendela
             m_sesi = type("M5", (), {})()
