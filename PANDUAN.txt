@@ -1,5 +1,5 @@
 ============================================================
-  CUTUPLOADER PRO v8.4.4 - MACRO STUDIO EDITION - PANDUAN
+  CUTUPLOADER PRO v8.4.5 - MACRO STUDIO EDITION - PANDUAN
   Otomasi klik bebas (ala Jitbit) + Uploader batch CutMotions
 ============================================================
 
@@ -625,8 +625,16 @@ FITUR BARU V8.0 - KLIK + OCR:
       dunia - EP 3 | Episode 3 #tag'. Semua sumber nama & aturan
       lepas nama tetap sama; pratinjau PARAMETER & jendela
       bantuan ikut mencantumkan opsi baru.
+  (q) V8.4.5 (SALINAN KLIK+OCR): klik+ocr yang di-copy kini BISA
+      dipakai seperti yang baru dibuat. Dulu selalu DILEWATI oleh
+      pelindung 'anti pilih ulang' (v8.3.8) karena titik kliknya
+      sama & dialog yang dibuka lagi dianggap sesi lama. Sekarang
+      sesi dialog dibedakan lewat HANDLE jendela: sesi lama tetap
+      dilewati (anti pilih ulang tetap jalan), dialog SESI BARU
+      (sudah di-Open lalu dibuka lagi) -> langkah salinan JALAN
+      normal. Status dilewati kini menyebut 'SESI LAMA'.
 
-  Uji: python cut_uploader.py --selftest-tema  (75 cek).
+  Uji: python cut_uploader.py --selftest-tema  (76 cek).
 
 BARU DI V7.7 - STRIP SEMBUNYIKAN TOOLBAR SUNTING & FILE:
   Permintaan: toolbar SALIN..TES CARI bisa disembunyikan.

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================
-  CUTUPLOADER PRO  v8.4.4  -  MACRO STUDIO EDITION
+  CUTUPLOADER PRO  v8.4.5  -  MACRO STUDIO EDITION
   (Tema MERAH-PUTIH MODERN + Sidebar Navigasi)
   Aplikasi desktop otomasi klik + uploader video batch
   khusus untuk situs CutMotions (Kwai)
@@ -689,6 +689,24 @@
            dapat parameter nama_dulu (default False -> perilaku
            lama persis sama). Selftest +1: CAPTION3_DULU (total
            tema kini 75).
+     - v8.4.5: LAPORAN USER: klik+ocr yang DI-COPY tidak bisa
+           digunakan - hanya yang pertama jalan normal; harus buat
+           baru setiap kali mau menambah. AKAR: pelindung v8.3.8
+           'anti pilih ulang file yang sama' melompati SEMUA
+           PILIH+OCR dgn TITIK SAMA selama 'dialog masih terbuka' -
+           salinan pasti punya titik sama, dan pembandingnya tidak
+           membedakan SESI: dialog yang sudah di-Open lalu dibuka
+           lagi tetap terbaca 'masih terbuka' -> salinan selalu
+           DILEWATI. PERBAIKAN: sesi dialog dibedakan lewat HANDLE
+           jendela (temukan_dialog_buka_file sudah mengembalikan
+           handle; helper baru pilihocr_sesi_sama): handle SAMA =
+           sesi lama -> tetap dilewati (v8.3.8 tetap utuh);
+           handle BEDA = dialog sesi BARU -> penanda dibuang dan
+           salinan JALAN NORMAL seperti yang baru dibuat. Handle
+           sesi dicatat saat klik+ocr sukses & saat mesin mulai.
+           Bonus: putaran berikutnya (dialog baru) tidak berisiko
+           terlewati penanda basi. Selftest +1: PILIHOCR_SESI
+           (total tema kini 76).
 
   Batas situs: maksimal 20 video / sekali jalan,
   judul video maksimal 250 karakter.
@@ -806,7 +824,7 @@ except Exception:
     PIL_OK = False
 
 APP_NAME = "CutUploader Pro"
-APP_VERSION = "8.4.4"
+APP_VERSION = "8.4.5"
 
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v",
               ".3gp", ".flv", ".wmv", ".ts")
@@ -4031,6 +4049,17 @@ def tumbuh_dan_baca_blok(mesin, titik, jml, jeda_baca):
     return None
 
 
+def pilihocr_sesi_sama(mesin, dlg):
+    """v8.4.5: True bila dialog yang terbuka adalah SESI LAMA
+    (handle jendela sama dengan sesi klik+ocr terakhir) -> langkah
+    PILIH+OCR titik sama boleh DILEWATI (anti pilih ulang v8.3.8).
+    Handle BEDA = dialog sesi BARU -> False -> langkah tetap jalan
+    (salinan klik+ocr bisa dipakai seperti yang baru dibuat -
+    laporan user)."""
+    return dlg is not None and dlg == getattr(
+        mesin, "pilih_ocr_dialog_terakhir", None)
+
+
 def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     """v8.3.2: langkah PILIH+OCR VIDEO DIALOG - klik TITIK = video
     PERTAMA di dialog pilih file. v8.3.7 JALAN CEPAT: blok
@@ -4069,7 +4098,11 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     if sudah_t and os.name == "nt" \
             and tuple(sudah_t) == tuple(titik or ()):
         try:
-            if temukan_dialog_buka_file():
+            _dlg = temukan_dialog_buka_file()
+        except Exception:
+            _dlg = None
+        try:
+            if _dlg is not None and pilihocr_sesi_sama(mesin, _dlg):
                 # v8.3.9: saat DILEWATI, isi ulang daftar video dari
                 # ingatan nama terakhir supaya langkah ISI VIDEO &
                 # CAPTION TETAP punya nama ({angka}/{nama} tidak
@@ -4084,11 +4117,18 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
                     except Exception:
                         pass
                 mesin._set_status("PILIH+OCR: dilewati - titik sama & "
-                                  "dialog masih terbuka & nama sudah "
-                                  "dibaca langkah PILIH+OCR sebelumnya "
-                                  "(anti pilih ulang file yang sama).",
-                                  C_ORANGE)
+                                  "dialog SESI LAMA masih terbuka & "
+                                  "nama sudah dibaca langkah PILIH+OCR "
+                                  "sebelumnya (anti pilih ulang file "
+                                  "yang sama).", C_ORANGE)
                 return None
+            if _dlg is not None:
+                # v8.4.5: dialog SESI BARU (handle jendela BEDA -
+                # sudah di-Open lalu dibuka lagi) -> JANGAN dilewati:
+                # salinan klik+ocr / langkah kedua tetap menjalankan
+                # seleksi baru (laporan user: salinan tidak bisa
+                # dipakai, harus buat baru). Penanda lama dibuang.
+                mesin.pilih_ocr_titik_terakhir = None
         except Exception:
             pass
     else:
@@ -4256,6 +4296,11 @@ def studio_pilih_ocr_dialog(mesin, l, videos, jumlah):
     try:
         mesin.pilih_ocr_titik_terakhir = tuple(titik or ())
         mesin.pilih_ocr_nama_terakhir = list(nama_baru)
+        try:
+            mesin.pilih_ocr_dialog_terakhir = \
+                temukan_dialog_buka_file()
+        except Exception:
+            mesin.pilih_ocr_dialog_terakhir = None
     except Exception:
         pass
     mesin._set_status(
@@ -8674,6 +8719,7 @@ class CutMotionsTab(PerekamAksiMixin):
         # bisa melewati PILIH+OCR & membuat caption video pertama
         # kosong - laporan user v8.3.8).
         self.pilih_ocr_titik_terakhir = None
+        self.pilih_ocr_dialog_terakhir = None
         # v8.4.0: cache nama terpakai DIRESET tiap run baru (laporan
         # user: caption proses kedua masih memakai nama proses
         # pertama) - tiap F6 mulai dari nama pertama box lagi.
@@ -12893,6 +12939,7 @@ class StudioMakroTab(PerekamAksiMixin):
         # titik sama & dialog masih terbuka dilewati) - tiap run
         # baru boleh memilih ulang dari awal.
         self.pilih_ocr_titik_terakhir = None
+        self.pilih_ocr_dialog_terakhir = None
         # v8.4.0: cache nama terpakai DIRESET tiap run baru (laporan
         # user: caption proses kedua masih memakai nama proses
         # pertama) - tiap F6 mulai dari nama pertama box lagi.
@@ -15274,6 +15321,13 @@ def main():
                                     "ZZZ (20)"], True)
                         and b_utuh == (["alpha", "beta"], True)))
             # v8.4.4: opsi 'Nama video + Caption 1 + Caption 2'
+            # v8.4.5: sesi dialog dibedakan dgn handle jendela
+            m_sesi = type("M5", (), {})()
+            m_sesi.pilih_ocr_dialog_terakhir = 123
+            cek.append(("PILIHOCR_SESI",
+                        pilihocr_sesi_sama(m_sesi, None) is False
+                        and pilihocr_sesi_sama(m_sesi, 456) is False
+                        and pilihocr_sesi_sama(m_sesi, 123) is True))
             cek.append(("CAPTION3_DULU",
                         bangun_caption3("EP {angka} | Episode {angka}",
                                         "#tag", "model dunia", "3",
